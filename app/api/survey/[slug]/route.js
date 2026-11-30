@@ -6,7 +6,7 @@ import { getSurvey, isSurveyOpen, getQuestionMap, getRequiredQuestionIds } from 
 import { getSendByLinkSlug, isSendOpen } from "@/lib/surveys/sends";
 
 const MIN_SUBMIT_TIME_MS = 3000; // 3 seconds
-const RATE_LIMIT_COUNT = 5;
+const RATE_LIMIT_COUNT = 20;
 const RATE_LIMIT_WINDOW_MINUTES = 60;
 
 export async function POST(request, { params }) {
