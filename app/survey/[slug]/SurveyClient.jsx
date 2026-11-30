@@ -1346,6 +1346,7 @@ function QuestionStep({
         nameQuestion={nameQuestion}
         updateAnswer={updateAnswer}
         errors={errors}
+        setErrors={setErrors}
         submitting={submitting}
         onSubmit={onSubmit}
         questionTitleRef={questionTitleRef}
@@ -1560,7 +1561,7 @@ function GroupedStep({ step, answers, otherText, errors, updateAnswer, toggleChe
 }
 
 // Final Step Component - now includes name field
-function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, submitting, onSubmit, questionTitleRef, setTurnstileToken, turnstileExpired, setTurnstileExpired }) {
+function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, setErrors, submitting, onSubmit, questionTitleRef, setTurnstileToken, turnstileExpired, setTurnstileExpired }) {
   // Get recap values
   const overall = answers.overall;
   const attendance = answers.attendance;
@@ -1648,6 +1649,13 @@ function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, error
           onVerify={(token) => {
             setTurnstileToken(token);
             setTurnstileExpired(false);
+            // Clear any turnstile error when verification succeeds
+            setErrors((prev) => {
+              if (!prev.turnstile) return prev;
+              const newErrors = { ...prev };
+              delete newErrors.turnstile;
+              return newErrors;
+            });
           }}
           onExpire={() => {
             setTurnstileToken("");
