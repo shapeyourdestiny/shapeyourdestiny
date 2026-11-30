@@ -112,6 +112,22 @@
   margin: 0;
 }
 
+.timesVaryBanner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: rgba(62, 143, 160, 0.1);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal-dark, #2C6E7D);
+}
+.timesVaryBanner svg {
+  flex-shrink: 0;
+}
+
 .closeBtn {
   width: 44px;
   height: 44px;

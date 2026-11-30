@@ -40,6 +40,8 @@ export default function ClassDetailsSheet({ classData, onClose }) {
     school,
     daysDisplay,
     time,
+    timeDisplay,
+    timesVary,
     startDate,
     endDate,
     targetSessions,
@@ -157,7 +159,18 @@ export default function ClassDetailsSheet({ classData, onClose }) {
               {program === "soccer" ? "Soccer" : "Youth Wellness"}
             </span>
             <h2 id="sheet-title" className={styles.schoolName}>{school.name}</h2>
-            <p className={styles.scheduleText}>{daysDisplay} · {time}</p>
+            <p className={styles.scheduleText}>
+              {daysDisplay} · {timesVary ? timeDisplay : time}
+            </p>
+            {timesVary && (
+              <div className={styles.timesVaryBanner}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                  <circle cx="12" cy="12" r="10" />
+                  <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <span>Times change by day</span>
+              </div>
+            )}
           </div>
           <button className={styles.closeBtn} onClick={handleClose} aria-label="Close">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

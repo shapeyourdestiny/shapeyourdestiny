@@ -295,6 +295,29 @@
   margin-bottom: 8px;
 }
 
+.timesVaryBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.timesVaryBadge svg {
+  display: block;
+}
+
+.timesVaryIcon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  color: var(--teal);
+}
+.timesVaryIcon svg {
+  display: block;
+}
+
 .programBadge {
   padding: 3px 10px;
   border-radius: 5px;

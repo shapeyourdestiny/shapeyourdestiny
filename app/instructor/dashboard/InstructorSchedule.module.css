@@ -423,9 +423,21 @@
 }
 
 .classSchedule {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 13px;
   color: var(--ink-soft, #8594B8);
   margin-bottom: 2px;
+}
+
+.timesVaryNote {
+  display: inline-flex;
+  align-items: center;
+  color: var(--teal);
+}
+.timesVaryNote svg {
+  display: block;
 }
 
 .classDates {

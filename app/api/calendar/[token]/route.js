@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildCalendar, buildEventDescription } from "@/lib/calendar/ics";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
+import { getClassTimes } from "@/lib/schedule/class-times";
 import crypto from "crypto";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://shapeyourdestiny.co";
@@ -171,6 +172,7 @@ export async function GET(request, context) {
         days,
         time,
         end_time,
+        day_times,
         hours_per_day,
         start_date,
         end_date,
@@ -293,13 +295,16 @@ export async function GET(request, context) {
         continue;
       }
 
+      // Get the correct time for this specific session date
+      const { start: sessionStartTime, end: sessionEndTime } = getClassTimes(cls, occ.date);
+
       const programName = cls.program === "soccer" ? "Soccer" : "Wellness";
 
       events.push({
         uid: `${cls.id}-${occ.date.replace(/-/g, "")}@shapeyourdestiny.co`,
         dateStr: occ.date,
-        startTime: cls.time,
-        endTime: cls.end_time,
+        startTime: sessionStartTime || cls.time,
+        endTime: sessionEndTime || cls.end_time,
         hoursPerDay: cls.hours_per_day || 1,
         summary: `${programName} · ${school.name}`,
         location: school.address || school.name,
@@ -327,6 +332,7 @@ export async function GET(request, context) {
         days,
         time,
         end_time,
+        day_times,
         hours_per_day,
         program,
         schools:school_id (
@@ -353,14 +359,17 @@ export async function GET(request, context) {
       const school = cls.schools;
       const change = changes[0]; // Use first change for covering info
 
+      // Get the correct time for this specific session date
+      const { start: sessionStartTime, end: sessionEndTime } = getClassTimes(cls, sessionDate);
+
       const programName = cls.program === "soccer" ? "Soccer" : "Wellness";
       const coveringFor = change.absentProfile?.full_name;
 
       events.push({
         uid: `${classId}-${sessionDate.replace(/-/g, "")}@shapeyourdestiny.co`,
         dateStr: sessionDate,
-        startTime: cls.time,
-        endTime: cls.end_time,
+        startTime: sessionStartTime || cls.time,
+        endTime: sessionEndTime || cls.end_time,
         hoursPerDay: cls.hours_per_day || 1,
         summary: `Sub: ${programName} · ${school.name}`,
         location: school.address || school.name,

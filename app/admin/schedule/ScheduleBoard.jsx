@@ -15,6 +15,7 @@ import {
 } from "@/lib/schedule/actions";
 import { computeClassOccurrences, getTimePeriod } from "@/lib/schedule/occurrences";
 import { getClassSessionStaff, SlotStatus, countNeedsSub, getAbsencesInRange } from "@/lib/schedule/session-staff";
+import { getTimeForDay, classTimesVary } from "@/lib/schedule/class-times";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const DAYS_WITH_SAT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -602,6 +603,14 @@ export default function ScheduleBoard({ initialData }) {
     const programColor = PROGRAM_COLORS[program] || PROGRAM_COLORS.wellness;
     const dateStr = formatDateKey(date);
 
+    // Get the weekday abbreviation for this date
+    const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const dayAbbrev = dayNames[date.getDay()];
+
+    // Get the correct time for this specific day
+    const displayTime = getTimeForDay(cls, dayAbbrev) || cls.time;
+    const timesVary = classTimesVary(cls);
+
     // Get slot states for this class on this date
     const sessionChanges = data.sessionChanges || [];
     const slotStates = getClassSessionStaff(cls, sessionChanges, dateStr);
@@ -617,13 +626,21 @@ export default function ScheduleBoard({ initialData }) {
         style={{ "--card-accent": cls.is_review_day ? "var(--teal)" : programColor }}
       >
         <div className={styles.gridCardHeader}>
-          <span className={styles.gridCardTime}>{cls.time}</span>
+          <span className={styles.gridCardTime}>{displayTime}</span>
           <span
             className={styles.programBadge}
             style={{ background: programColor }}
           >
             {program}
           </span>
+          {timesVary && (
+            <span className={styles.timesVaryBadge} title="Times vary by day">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </span>
+          )}
         </div>
         <div className={styles.gridCardSchool}>{cls.school?.name}</div>
         <div className={styles.gridCardDistrict}>
@@ -1032,36 +1049,55 @@ export default function ScheduleBoard({ initialData }) {
                   {/* Classes */}
                   {selectedClasses.length > 0 ? (
                     <div className={styles.detailClasses}>
-                      {selectedClasses.map((cls) => (
-                        <div key={cls.id} className={styles.detailClassCard}>
-                          <div className={styles.detailClassHeader}>
-                            <span
-                              className={styles.detailProgramBadge}
-                              style={{ background: programColors[cls.program] || "var(--teal)" }}
-                            >
-                              {cls.program || "wellness"}
-                            </span>
-                            <span className={styles.detailClassTime}>{cls.time}</span>
-                          </div>
-                          <div className={styles.detailClassSchool}>{cls.school?.name}</div>
-                          <div className={styles.detailClassDistrict}>
-                            <span className={styles.districtDot} style={{ background: cls.district?.color }} />
-                            <span>{cls.district?.name}</span>
-                          </div>
-                          {cls.assignments && cls.assignments.length > 0 && (
-                            <div className={styles.detailClassInstructors}>
-                              {cls.assignments.map((a) => (
-                                <span key={a.id} className={styles.detailInstructorChip}>
-                                  {a.profile?.full_name}
-                                </span>
-                              ))}
+                      {selectedClasses.map((cls) => {
+                        // Get the day abbreviation for the selected day
+                        const selectedDate = new Date(selectedYear, selectedMonth, selectedMonthDay);
+                        const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+                        const dayAbbrev = dayNames[selectedDate.getDay()];
+                        const displayTime = getTimeForDay(cls, dayAbbrev) || cls.time;
+                        const timesVary = classTimesVary(cls);
+
+                        return (
+                          <div key={cls.id} className={styles.detailClassCard}>
+                            <div className={styles.detailClassHeader}>
+                              <span
+                                className={styles.detailProgramBadge}
+                                style={{ background: programColors[cls.program] || "var(--teal)" }}
+                              >
+                                {cls.program || "wellness"}
+                              </span>
+                              <span className={styles.detailClassTime}>
+                                {displayTime}
+                                {timesVary && (
+                                  <span className={styles.timesVaryIcon} title="Times vary by day">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">
+                                      <circle cx="12" cy="12" r="10" />
+                                      <polyline points="12 6 12 12 16 14" />
+                                    </svg>
+                                  </span>
+                                )}
+                              </span>
                             </div>
-                          )}
-                          {(!cls.assignments || cls.assignments.length === 0) && (
-                            <div className={styles.detailNoInstructors}>No instructors assigned</div>
-                          )}
-                        </div>
-                      ))}
+                            <div className={styles.detailClassSchool}>{cls.school?.name}</div>
+                            <div className={styles.detailClassDistrict}>
+                              <span className={styles.districtDot} style={{ background: cls.district?.color }} />
+                              <span>{cls.district?.name}</span>
+                            </div>
+                            {cls.assignments && cls.assignments.length > 0 && (
+                              <div className={styles.detailClassInstructors}>
+                                {cls.assignments.map((a) => (
+                                  <span key={a.id} className={styles.detailInstructorChip}>
+                                    {a.profile?.full_name}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {(!cls.assignments || cls.assignments.length === 0) && (
+                              <div className={styles.detailNoInstructors}>No instructors assigned</div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : selectedDayHolidays.length === 0 ? (
                     <div className={styles.detailEmpty}>

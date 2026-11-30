@@ -48,6 +48,10 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
   const [endDate, setEndDate] = useState("");
   const [isOngoing, setIsOngoing] = useState(false);
 
+  // Per-day times state
+  const [sameTimeEveryDay, setSameTimeEveryDay] = useState(true);
+  const [perDayTimes, setPerDayTimes] = useState({}); // { "Tue": { time: "12:00pm", endTime: "2:00pm" }, ... }
+
   // Off days state
   const [offDays, setOffDays] = useState([]);
   const [newOffDayDate, setNewOffDayDate] = useState("");
@@ -101,6 +105,16 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     });
   }, [data.holidays, districtId, schoolId]);
 
+  // Get the class time for preview (use first day's time for AM/PM checking if per-day times)
+  const classTimeForPreview = useMemo(() => {
+    if (sameTimeEveryDay) return time;
+    const firstDay = selectedDays[0];
+    if (firstDay && perDayTimes[firstDay]) {
+      return perDayTimes[firstDay].time;
+    }
+    return time;
+  }, [sameTimeEveryDay, time, selectedDays, perDayTimes]);
+
   // Compute preview - calculate sessions between start and end date
   const preview = useMemo(() => {
     if (!startDate || selectedDays.length === 0) {
@@ -119,7 +133,7 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
         targetSessions: null,
         holidays: applicableHolidays,
         programOffDays: offDays,
-        classTime: time,
+        classTime: classTimeForPreview,
         rangeEnd,
       });
     }
@@ -135,10 +149,10 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
       targetSessions: null,
       holidays: applicableHolidays,
       programOffDays: offDays,
-      classTime: time,
+      classTime: classTimeForPreview,
       rangeEnd: endDate,
     });
-  }, [startDate, endDate, selectedDays, isOngoing, applicableHolidays, offDays, time]);
+  }, [startDate, endDate, selectedDays, isOngoing, applicableHolidays, offDays, classTimeForPreview]);
 
   // Track previous open state for reset logic
   const [lastOpen, setLastOpen] = useState(open);
@@ -154,6 +168,8 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     setStartDate("");
     setEndDate("");
     setIsOngoing(false);
+    setSameTimeEveryDay(true);
+    setPerDayTimes({});
     setNewOffDayDate("");
     setNewOffDayReason("");
     setError("");
@@ -229,12 +245,72 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     }
   };
 
+  // Helper to update per-day time
+  const updatePerDayTime = (day, field, value) => {
+    setPerDayTimes(prev => ({
+      ...prev,
+      [day]: {
+        ...prev[day],
+        [field]: value,
+      },
+    }));
+  };
+
+  // Build day_times JSONB for submission
+  const buildDayTimesPayload = () => {
+    if (sameTimeEveryDay || selectedDays.length === 0) return null;
+
+    // Check if all days have the same times
+    const times = selectedDays.map(day => perDayTimes[day]?.time || time);
+    const endTimes = selectedDays.map(day => perDayTimes[day]?.endTime || "");
+    const allSameTime = times.every(t => t === times[0]);
+    const allSameEndTime = endTimes.every(t => t === endTimes[0]);
+
+    if (allSameTime && allSameEndTime) return null;
+
+    // Build the JSONB object
+    const result = {};
+    for (const day of selectedDays) {
+      const dayTime = perDayTimes[day]?.time || time;
+      const dayEndTime = perDayTimes[day]?.endTime || "";
+      if (dayTime) {
+        result[day] = {
+          time: dayTime,
+          end_time: dayEndTime || null,
+        };
+      }
+    }
+    return Object.keys(result).length > 0 ? result : null;
+  };
+
+  // Check if times vary for display
+  const timesVary = useMemo(() => {
+    if (sameTimeEveryDay || selectedDays.length <= 1) return false;
+    const times = selectedDays.map(day => perDayTimes[day]?.time || time);
+    return !times.every(t => t === times[0]);
+  }, [sameTimeEveryDay, selectedDays, perDayTimes, time]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!schoolId || selectedDays.length === 0 || !time.trim() || !startDate) {
-      setError("Please fill in all required fields");
-      return;
+    // Validate based on mode
+    if (sameTimeEveryDay) {
+      if (!schoolId || selectedDays.length === 0 || !time.trim() || !startDate) {
+        setError("Please fill in all required fields");
+        return;
+      }
+    } else {
+      // Per-day times mode - validate each day has a time
+      if (!schoolId || selectedDays.length === 0 || !startDate) {
+        setError("Please fill in all required fields");
+        return;
+      }
+      for (const day of selectedDays) {
+        if (!perDayTimes[day]?.time?.trim()) {
+          setError(`Please enter a time for ${day}`);
+          return;
+        }
+      }
     }
 
     if (!isOngoing && !endDate) {
@@ -259,11 +335,19 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     setError("");
 
     try {
+      // Get the primary time (first day's time if per-day, otherwise the common time)
+      const primaryTime = sameTimeEveryDay
+        ? time.trim()
+        : (perDayTimes[selectedDays[0]]?.time || time).trim();
+
+      const dayTimesPayload = buildDayTimesPayload();
+
       await createClassWithProgramAction({
         schoolId,
         program,
         days: selectedDays,
-        time: time.trim(),
+        time: primaryTime,
+        dayTimes: dayTimesPayload,
         startDate,
         targetSessions,
         isReviewDay: false,
@@ -350,23 +434,35 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
 
           {/* Days & Time */}
           <div className={styles.section}>
-            <div className={styles.row}>
-              <div className={styles.field}>
-                <label>Days</label>
-                <div className={styles.dayCheckboxes}>
-                  {DAYS.map((day) => (
-                    <label key={day} className={`${styles.dayCheckbox} ${selectedDays.includes(day) ? styles.selected : ""}`}>
-                      <input
-                        type="checkbox"
-                        checked={selectedDays.includes(day)}
-                        onChange={() => toggleDay(day)}
-                      />
-                      <span>{day}</span>
-                    </label>
-                  ))}
-                </div>
+            <div className={styles.field}>
+              <label>Days</label>
+              <div className={styles.dayCheckboxes}>
+                {DAYS.map((day) => (
+                  <label key={day} className={`${styles.dayCheckbox} ${selectedDays.includes(day) ? styles.selected : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={selectedDays.includes(day)}
+                      onChange={() => toggleDay(day)}
+                    />
+                    <span>{day}</span>
+                  </label>
+                ))}
               </div>
+            </div>
 
+            {selectedDays.length > 1 && (
+              <div className={styles.sameTimeToggle}>
+                <button
+                  type="button"
+                  className={`${styles.toggleSwitch} ${sameTimeEveryDay ? styles.active : ""}`}
+                  onClick={() => setSameTimeEveryDay(!sameTimeEveryDay)}
+                  aria-pressed={sameTimeEveryDay}
+                />
+                <span>Same time every day</span>
+              </div>
+            )}
+
+            {sameTimeEveryDay ? (
               <div className={styles.field}>
                 <label>Time</label>
                 <input
@@ -377,7 +473,41 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
                   required
                 />
               </div>
-            </div>
+            ) : selectedDays.length > 0 && (
+              <div className={styles.perDayTimes}>
+                {selectedDays.map((day) => (
+                  <div key={day} className={styles.perDayRow}>
+                    <span className={styles.perDayLabel}>{day}</span>
+                    <input
+                      type="text"
+                      className={styles.perDayInput}
+                      value={perDayTimes[day]?.time || ""}
+                      onChange={(e) => updatePerDayTime(day, "time", e.target.value)}
+                      placeholder="Start time"
+                    />
+                    <span className={styles.perDaySeparator}>to</span>
+                    <input
+                      type="text"
+                      className={styles.perDayInput}
+                      value={perDayTimes[day]?.endTime || ""}
+                      onChange={(e) => updatePerDayTime(day, "endTime", e.target.value)}
+                      placeholder="End time (optional)"
+                    />
+                  </div>
+                ))}
+                {timesVary && (
+                  <div className={styles.timesSummary}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="10" />
+                      <polyline points="12 6 12 12 16 14" />
+                    </svg>
+                    <span>
+                      <span className={styles.timesVaryNote}>Times vary by day.</span> Instructors will see the correct time for each session.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Start Date & End Date */}
