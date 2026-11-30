@@ -478,6 +478,10 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
           }
         }
       }
+      // Add a form-level error so it's visible on the final step
+      if (Object.keys(newErrors).length > 0) {
+        newErrors.form = "Please go back and complete all required questions.";
+      }
     } else if (step.question) {
       const q = step.question;
       if (q.required && !isQuestionAnswered(q, answers[q.id])) {
