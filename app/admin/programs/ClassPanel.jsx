@@ -157,6 +157,25 @@ export default function ClassPanel({
   const [isOngoing, setIsOngoing] = useState(!existingClass?.target_sessions);
   const [isReviewDay, setIsReviewDay] = useState(existingClass?.is_review_day || false);
 
+  // Per-day times state
+  const [sameTimeEveryDay, setSameTimeEveryDay] = useState(
+    !existingClass?.day_times || Object.keys(existingClass?.day_times || {}).length === 0
+  );
+  const [perDayTimes, setPerDayTimes] = useState(() => {
+    // Initialize from existing day_times if available
+    if (existingClass?.day_times) {
+      const result = {};
+      for (const [day, times] of Object.entries(existingClass.day_times)) {
+        result[day] = {
+          time: times.time || "",
+          endTime: times.end_time || "",
+        };
+      }
+      return result;
+    }
+    return {};
+  });
+
   // Auto-calculate hours per day from time range
   const hoursPerDay = useMemo(() => {
     return calculateHours(time, endTime);
@@ -268,6 +287,51 @@ export default function ClassPanel({
     );
   };
 
+  // Helper to update per-day time
+  const updatePerDayTime = (day, field, value) => {
+    setPerDayTimes(prev => ({
+      ...prev,
+      [day]: {
+        ...prev[day],
+        [field]: value,
+      },
+    }));
+  };
+
+  // Build day_times JSONB for submission
+  const buildDayTimesPayload = () => {
+    if (sameTimeEveryDay || days.length === 0) return null;
+
+    // Check if all days have the same times
+    const times = days.map(day => perDayTimes[day]?.time || time);
+    const endTimes = days.map(day => perDayTimes[day]?.endTime || endTime);
+    const allSameTime = times.every(t => t === times[0]);
+    const allSameEndTime = endTimes.every(t => t === endTimes[0]);
+
+    if (allSameTime && allSameEndTime) return null;
+
+    // Build the JSONB object
+    const result = {};
+    for (const day of days) {
+      const dayTime = perDayTimes[day]?.time || time;
+      const dayEndTime = perDayTimes[day]?.endTime || endTime;
+      if (dayTime) {
+        result[day] = {
+          time: dayTime,
+          end_time: dayEndTime || null,
+        };
+      }
+    }
+    return Object.keys(result).length > 0 ? result : null;
+  };
+
+  // Check if times vary for display
+  const timesVary = useMemo(() => {
+    if (sameTimeEveryDay || days.length <= 1) return false;
+    const times = days.map(day => perDayTimes[day]?.time || time);
+    return !times.every(t => t === times[0]);
+  }, [sameTimeEveryDay, days, perDayTimes, time]);
+
   const handleSave = async () => {
     setError(null);
 
@@ -301,13 +365,24 @@ export default function ClassPanel({
     setLoading(true);
 
     try {
+      // Get the primary time (first day's time if per-day, otherwise the common time)
+      const primaryTime = sameTimeEveryDay
+        ? time
+        : (perDayTimes[days[0]]?.time || time);
+      const primaryEndTime = sameTimeEveryDay
+        ? endTime
+        : (perDayTimes[days[0]]?.endTime || endTime);
+
+      const dayTimesPayload = buildDayTimesPayload();
+
       if (mode === "create") {
         await createClassWithProgramAction({
           schoolId: selectedSchoolId,
           program,
           days,
-          time,
-          endTime,
+          time: primaryTime,
+          endTime: primaryEndTime,
+          dayTimes: dayTimesPayload,
           startDate,
           endDate: isOngoing ? null : endDate,
           targetSessions,
@@ -318,8 +393,9 @@ export default function ClassPanel({
         await updateClassAction(classId, {
           program,
           days,
-          time,
-          end_time: endTime,
+          time: primaryTime,
+          end_time: primaryEndTime,
+          day_times: dayTimesPayload,
           start_date: startDate,
           end_date: isOngoing ? null : endDate,
           target_sessions: targetSessions,
@@ -461,28 +537,74 @@ export default function ClassPanel({
             </div>
           </div>
 
-          {/* Time */}
-          <div className={styles.field}>
-            <label>Start time</label>
-            <input
-              type="time"
-              value={to24HourFormat(time)}
-              onChange={(e) => handleStartTimeChange(to12HourFormat(e.target.value))}
-            />
-          </div>
+          {/* Same time toggle - only show when 2+ days selected */}
+          {days.length > 1 && (
+            <div className={styles.sameTimeToggle}>
+              <button
+                type="button"
+                className={`${styles.toggleSwitch} ${sameTimeEveryDay ? styles.toggleSwitchActive : ""}`}
+                onClick={() => setSameTimeEveryDay(!sameTimeEveryDay)}
+                aria-pressed={sameTimeEveryDay}
+              />
+              <span>Same time every day</span>
+            </div>
+          )}
 
-          {/* End Time */}
-          <div className={styles.field}>
-            <label>End time</label>
-            <input
-              type="time"
-              value={to24HourFormat(endTime)}
-              onChange={(e) => setEndTime(to12HourFormat(e.target.value))}
-            />
-            <span className={styles.hint}>
-              {hoursPerDay} hour{hoursPerDay !== 1 ? "s" : ""} ({hoursPerDay} class{hoursPerDay !== 1 ? "es" : ""} for payroll)
-            </span>
-          </div>
+          {/* Time - either single time or per-day times */}
+          {sameTimeEveryDay ? (
+            <>
+              <div className={styles.field}>
+                <label>Start time</label>
+                <input
+                  type="time"
+                  value={to24HourFormat(time)}
+                  onChange={(e) => handleStartTimeChange(to12HourFormat(e.target.value))}
+                />
+              </div>
+
+              <div className={styles.field}>
+                <label>End time</label>
+                <input
+                  type="time"
+                  value={to24HourFormat(endTime)}
+                  onChange={(e) => setEndTime(to12HourFormat(e.target.value))}
+                />
+                <span className={styles.hint}>
+                  {hoursPerDay} hour{hoursPerDay !== 1 ? "s" : ""} ({hoursPerDay} class{hoursPerDay !== 1 ? "es" : ""} for payroll)
+                </span>
+              </div>
+            </>
+          ) : days.length > 0 && (
+            <div className={styles.perDayTimes}>
+              {days.map((day) => (
+                <div key={day} className={styles.perDayRow}>
+                  <span className={styles.perDayLabel}>{day}</span>
+                  <input
+                    type="time"
+                    className={styles.perDayInput}
+                    value={to24HourFormat(perDayTimes[day]?.time || time)}
+                    onChange={(e) => updatePerDayTime(day, "time", to12HourFormat(e.target.value))}
+                  />
+                  <span className={styles.perDaySeparator}>to</span>
+                  <input
+                    type="time"
+                    className={styles.perDayInput}
+                    value={to24HourFormat(perDayTimes[day]?.endTime || endTime)}
+                    onChange={(e) => updatePerDayTime(day, "endTime", to12HourFormat(e.target.value))}
+                  />
+                </div>
+              ))}
+              {timesVary && (
+                <div className={styles.timesVaryNote}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  <span>Times vary by day. Instructors will see the correct time for each session.</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Start date */}
           <div className={styles.field}>
