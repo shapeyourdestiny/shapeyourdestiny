@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { verifyTurnstileToken } from "@/lib/security/turnstile";
 import { hashIP, getClientIP, checkRateLimit } from "@/lib/security/rate-limit";
 import { sendSurveyFeedbackNotification } from "@/lib/email";
 import { getSurvey, isSurveyOpen, getQuestionMap, getRequiredQuestionIds } from "@/lib/surveys";
@@ -25,7 +24,7 @@ export async function POST(request, { params }) {
 
   try {
     const body = await request.json();
-    const { answers, send: sendSlug, _plt, _hp, "cf-turnstile-response": turnstileToken } = body;
+    const { answers, send: sendSlug, _plt, _hp } = body;
 
     // Check honeypot
     if (_hp) {
@@ -64,15 +63,6 @@ export async function POST(request, { params }) {
 
     // Get client IP
     const ip = getClientIP(request);
-
-    // Verify Turnstile token
-    const turnstileResult = await verifyTurnstileToken(turnstileToken, ip);
-    if (!turnstileResult.success) {
-      return NextResponse.json(
-        { errors: { turnstile: "Please complete the verification" } },
-        { status: 400 }
-      );
-    }
 
     // Check rate limit
     const ipHash = hashIP(ip);

@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import Turnstile from "@/components/Turnstile";
 import styles from "./survey.module.css";
 
 const STORAGE_KEY_PREFIX = "survey_";
@@ -245,8 +244,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [pageLoadTime] = useState(() => Date.now());
-  const [turnstileToken, setTurnstileToken] = useState("");
-  const [turnstileExpired, setTurnstileExpired] = useState(false);
   const [direction, setDirection] = useState(1); // 1 = forward, -1 = back
   const [isAnimating, setIsAnimating] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -264,7 +261,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
   const questionTitleRef = useRef(null);
   const honeypotRef = useRef(null);
   const prevAnsweredRef = useRef(false);
-  const turnstileRef = useRef(null);
 
   // Build steps from config (reactive to rating answers for follow-up logic)
   const steps = useMemo(() => buildSteps(survey, answers), [survey, answers]);
@@ -615,15 +611,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
     setSubmitting(true);
     setErrors({});
 
-    // Get token from state, or fallback to getting it directly from the widget
-    let token = turnstileToken;
-    if (!token && turnstileRef.current) {
-      token = turnstileRef.current.getResponse() || "";
-      if (token) {
-        setTurnstileToken(token);
-      }
-    }
-
     try {
       const response = await fetch(`/api/survey/${survey.slug}`, {
         method: "POST",
@@ -633,7 +620,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
           send: districtInfo?.linkSlug || null,
           _plt: pageLoadTime,
           _hp: honeypotRef.current?.value || "",
-          "cf-turnstile-response": token,
         }),
       });
 
@@ -656,7 +642,7 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
       setErrors({ form: "Something went wrong. Please try again." });
       setSubmitting(false);
     }
-  }, [validateCurrentStep, survey.slug, buildFinalAnswers, pageLoadTime, turnstileToken, districtInfo]);
+  }, [validateCurrentStep, survey.slug, buildFinalAnswers, pageLoadTime, districtInfo]);
 
   // Keyboard navigation - fixed to allow Enter in textareas
   useEffect(() => {
@@ -921,7 +907,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
                 answers={answers}
                 otherText={otherText}
                 errors={errors}
-                setErrors={setErrors}
                 updateAnswer={updateAnswer}
                 updateGridAnswer={updateGridAnswer}
                 toggleCheckbox={toggleCheckbox}
@@ -931,8 +916,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
                 nameQuestion={nameQuestion}
                 submitting={submitting}
                 onSubmit={handleSubmit}
-                setTurnstileToken={setTurnstileToken}
-                turnstileRef={turnstileRef}
                 selectedChoice={selectedChoice}
                 setSelectedChoice={setSelectedChoice}
                 tappedStar={tappedStar}
@@ -944,8 +927,6 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
                 isAnimating={isAnimating}
                 setDropdownOpen={setDropdownOpen}
                 districtSchools={districtInfo?.schools}
-                turnstileExpired={turnstileExpired}
-                setTurnstileExpired={setTurnstileExpired}
               />
             )}
           </div>
@@ -1325,7 +1306,6 @@ function QuestionStep({
   answers,
   otherText,
   errors,
-  setErrors,
   updateAnswer,
   updateGridAnswer,
   toggleCheckbox,
@@ -1335,8 +1315,6 @@ function QuestionStep({
   nameQuestion,
   submitting,
   onSubmit,
-  setTurnstileToken,
-  turnstileRef,
   selectedChoice,
   setSelectedChoice,
   tappedStar,
@@ -1348,8 +1326,6 @@ function QuestionStep({
   isAnimating,
   setDropdownOpen,
   districtSchools,
-  turnstileExpired,
-  setTurnstileExpired,
 }) {
   // Final step - recap and submit
   if (step.type === "final") {
@@ -1360,14 +1336,9 @@ function QuestionStep({
         nameQuestion={nameQuestion}
         updateAnswer={updateAnswer}
         errors={errors}
-        setErrors={setErrors}
         submitting={submitting}
         onSubmit={onSubmit}
         questionTitleRef={questionTitleRef}
-        setTurnstileToken={setTurnstileToken}
-        turnstileRef={turnstileRef}
-        turnstileExpired={turnstileExpired}
-        setTurnstileExpired={setTurnstileExpired}
       />
     );
   }
@@ -1576,7 +1547,7 @@ function GroupedStep({ step, answers, otherText, errors, updateAnswer, toggleChe
 }
 
 // Final Step Component - now includes name field
-function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, setErrors, submitting, onSubmit, questionTitleRef, setTurnstileToken, turnstileRef, turnstileExpired, setTurnstileExpired }) {
+function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, submitting, onSubmit, questionTitleRef }) {
   // Get recap values
   const overall = answers.overall;
   const attendance = answers.attendance;
@@ -1654,34 +1625,6 @@ function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, error
       {errors.form && (
         <p className={styles.formError}>{errors.form}</p>
       )}
-
-      {errors.turnstile && (
-        <p className={styles.fieldError}>{errors.turnstile}</p>
-      )}
-
-      <div className={styles.turnstileWrapper}>
-        <Turnstile
-          ref={turnstileRef}
-          onVerify={(token) => {
-            setTurnstileToken(token);
-            setTurnstileExpired(false);
-            // Clear any turnstile error when verification succeeds
-            setErrors((prev) => {
-              if (!prev.turnstile) return prev;
-              const newErrors = { ...prev };
-              delete newErrors.turnstile;
-              return newErrors;
-            });
-          }}
-          onExpire={() => {
-            setTurnstileToken("");
-            setTurnstileExpired(true);
-          }}
-        />
-        {turnstileExpired && (
-          <p className={styles.turnstileExpired}>Verification expired. Please verify again above.</p>
-        )}
-      </div>
 
       <button
         type="button"
