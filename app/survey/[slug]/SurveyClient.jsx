@@ -264,6 +264,7 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
   const questionTitleRef = useRef(null);
   const honeypotRef = useRef(null);
   const prevAnsweredRef = useRef(false);
+  const turnstileRef = useRef(null);
 
   // Build steps from config (reactive to rating answers for follow-up logic)
   const steps = useMemo(() => buildSteps(survey, answers), [survey, answers]);
@@ -614,6 +615,15 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
     setSubmitting(true);
     setErrors({});
 
+    // Get token from state, or fallback to getting it directly from the widget
+    let token = turnstileToken;
+    if (!token && turnstileRef.current) {
+      token = turnstileRef.current.getResponse() || "";
+      if (token) {
+        setTurnstileToken(token);
+      }
+    }
+
     try {
       const response = await fetch(`/api/survey/${survey.slug}`, {
         method: "POST",
@@ -623,7 +633,7 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
           send: districtInfo?.linkSlug || null,
           _plt: pageLoadTime,
           _hp: honeypotRef.current?.value || "",
-          "cf-turnstile-response": turnstileToken,
+          "cf-turnstile-response": token,
         }),
       });
 
@@ -1351,6 +1361,7 @@ function QuestionStep({
         onSubmit={onSubmit}
         questionTitleRef={questionTitleRef}
         setTurnstileToken={setTurnstileToken}
+        turnstileRef={turnstileRef}
         turnstileExpired={turnstileExpired}
         setTurnstileExpired={setTurnstileExpired}
       />
@@ -1561,7 +1572,7 @@ function GroupedStep({ step, answers, otherText, errors, updateAnswer, toggleChe
 }
 
 // Final Step Component - now includes name field
-function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, setErrors, submitting, onSubmit, questionTitleRef, setTurnstileToken, turnstileExpired, setTurnstileExpired }) {
+function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, errors, setErrors, submitting, onSubmit, questionTitleRef, setTurnstileToken, turnstileRef, turnstileExpired, setTurnstileExpired }) {
   // Get recap values
   const overall = answers.overall;
   const attendance = answers.attendance;
@@ -1646,6 +1657,7 @@ function FinalStep({ answers, consentQuestion, nameQuestion, updateAnswer, error
 
       <div className={styles.turnstileWrapper}>
         <Turnstile
+          ref={turnstileRef}
           onVerify={(token) => {
             setTurnstileToken(token);
             setTurnstileExpired(false);

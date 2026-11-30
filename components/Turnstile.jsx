@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useImperativeHandle, forwardRef } from "react";
 
 /**
  * Cloudflare Turnstile CAPTCHA component.
@@ -11,14 +11,15 @@ import { useEffect, useRef } from "react";
  * @param {function} props.onExpire - Callback when token expires (optional)
  * @param {"light" | "dark" | "auto"} props.theme - Widget theme
  * @param {"normal" | "compact"} props.size - Widget size
+ * @param {React.Ref} ref - Ref to access getResponse() method
  */
-export default function Turnstile({
+const Turnstile = forwardRef(function Turnstile({
   onVerify,
   onError,
   onExpire,
   theme = "auto",
   size = "normal",
-}) {
+}, ref) {
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
 
@@ -26,6 +27,21 @@ export default function Turnstile({
   const onVerifyRef = useRef(onVerify);
   const onErrorRef = useRef(onError);
   const onExpireRef = useRef(onExpire);
+
+  // Expose getResponse method via ref
+  useImperativeHandle(ref, () => ({
+    getResponse: () => {
+      if (widgetIdRef.current !== null && window.turnstile) {
+        return window.turnstile.getResponse(widgetIdRef.current);
+      }
+      return null;
+    },
+    reset: () => {
+      if (widgetIdRef.current !== null && window.turnstile) {
+        window.turnstile.reset(widgetIdRef.current);
+      }
+    },
+  }), []);
 
   // Keep refs up to date
   useEffect(() => {
@@ -86,4 +102,6 @@ export default function Turnstile({
   }, [theme, size]); // Only re-render if theme or size changes
 
   return <div ref={containerRef} />;
-}
+});
+
+export default Turnstile;
