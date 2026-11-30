@@ -921,6 +921,7 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
                 answers={answers}
                 otherText={otherText}
                 errors={errors}
+                setErrors={setErrors}
                 updateAnswer={updateAnswer}
                 updateGridAnswer={updateGridAnswer}
                 toggleCheckbox={toggleCheckbox}
@@ -931,6 +932,7 @@ export default function SurveyClient({ survey, isClosed, isDraft, districtInfo =
                 submitting={submitting}
                 onSubmit={handleSubmit}
                 setTurnstileToken={setTurnstileToken}
+                turnstileRef={turnstileRef}
                 selectedChoice={selectedChoice}
                 setSelectedChoice={setSelectedChoice}
                 tappedStar={tappedStar}
@@ -1323,6 +1325,7 @@ function QuestionStep({
   answers,
   otherText,
   errors,
+  setErrors,
   updateAnswer,
   updateGridAnswer,
   toggleCheckbox,
@@ -1333,6 +1336,7 @@ function QuestionStep({
   submitting,
   onSubmit,
   setTurnstileToken,
+  turnstileRef,
   selectedChoice,
   setSelectedChoice,
   tappedStar,
