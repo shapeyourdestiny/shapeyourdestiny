@@ -6,6 +6,7 @@ import { getInstructorFile } from "@/lib/instructor-notes/queries";
 import { getAttendance } from "@/lib/instructors/attendance";
 import { getClassNotesForInstructor } from "@/lib/instructor/class-notes";
 import { getSessionReviewsForInstructor } from "@/lib/instructor/session-reviews";
+import { getAvailability } from "@/lib/availability/queries";
 import InstructorDetail from "./InstructorDetail";
 
 export const dynamic = "force-dynamic";
@@ -130,6 +131,15 @@ export default async function InstructorDetailPage({ params }) {
     // Table may not exist yet
   }
 
+  // Fetch availability
+  let availability = null;
+  try {
+    availability = await getAvailability(id);
+  } catch (err) {
+    console.error("Error fetching availability:", err);
+    // Table may not exist yet
+  }
+
   return (
     <Suspense fallback={null}>
       <InstructorDetail
@@ -141,6 +151,7 @@ export default async function InstructorDetailPage({ params }) {
         payRate={payRate}
         classNotes={classNotes}
         sessionReviews={sessionReviews}
+        availability={availability}
       />
     </Suspense>
   );

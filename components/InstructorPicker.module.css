@@ -1,0 +1,405 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 500px;
+  background: var(--paper);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--tint);
+}
+
+.title {
+  font-size: 16px;
+  margin: 0;
+}
+
+.closeBtn {
+  width: 32px;
+  height: 32px;
+  background: var(--tint);
+  border: none;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--ink-soft);
+  transition: all 0.15s ease;
+}
+
+.closeBtn:hover {
+  background: var(--tint-deep);
+  color: var(--ink);
+}
+
+.closeBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.classInfo {
+  padding: 12px 18px;
+  background: var(--tint);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.schoolName {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.classTime {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--tint);
+}
+
+.search svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-family: "Nunito", sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--ink-soft);
+}
+
+.list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.section {
+  margin-bottom: 8px;
+}
+
+.sectionFaded .row {
+  opacity: 0.65;
+}
+
+.sectionHeader {
+  padding: 8px 18px 6px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-soft);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--tint);
+  transition: background 0.1s ease;
+}
+
+.row:hover {
+  background: var(--tint);
+}
+
+.rowAssigned {
+  background: rgba(79, 163, 71, 0.08);
+}
+
+.rowAssigned:hover {
+  background: rgba(79, 163, 71, 0.12);
+}
+
+.rowMain {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.nameWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.colorDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.name {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fitPill {
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.fitGreen {
+  background: rgba(79, 163, 71, 0.12);
+  color: var(--green);
+}
+
+.fitAmber {
+  background: rgba(242, 166, 94, 0.14);
+  color: var(--orange-dark);
+}
+
+.fitRed {
+  background: rgba(224, 89, 76, 0.12);
+  color: var(--red);
+}
+
+.fitConflict {
+  background: rgba(224, 89, 76, 0.12);
+  color: var(--red);
+}
+
+.fitGray {
+  background: var(--tint-deep);
+  color: var(--ink-soft);
+}
+
+.fitAssigned {
+  background: var(--navy);
+  color: #fff;
+}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.loadBar {
+  flex: 1;
+  height: 6px;
+  background: var(--tint-deep);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.loadFill {
+  height: 100%;
+  background: var(--navy);
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+
+.loadText {
+  font-size: 11px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.rowActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.assignBtn {
+  background: var(--navy);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.assignBtn:hover:not(:disabled) {
+  background: var(--navy-deep);
+}
+
+.assignBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.remindBtn {
+  background: none;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.remindBtn:hover:not(:disabled) {
+  border-color: var(--navy);
+  color: var(--navy);
+}
+
+.remindBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.assignedLabel {
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  color: var(--green);
+  padding: 8px 14px;
+}
+
+.emptyState {
+  padding: 32px 18px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+/* Modal */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 44, 107, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal {
+  background: var(--paper);
+  border-radius: 16px;
+  max-width: 340px;
+  width: 100%;
+  padding: 24px;
+}
+
+.modalTitle {
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+
+.modalText {
+  font-size: 14px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+  margin: 0 0 20px;
+}
+
+.modalActions {
+  display: flex;
+  gap: 10px;
+}
+
+.modalCancel {
+  flex: 1;
+  background: none;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 999px;
+  padding: 11px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  transition: all 0.15s ease;
+}
+
+.modalCancel:hover {
+  border-color: var(--ink-soft);
+  color: var(--ink);
+}
+
+.modalConfirm {
+  flex: 1;
+  background: var(--navy);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 11px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.modalConfirm:hover:not(:disabled) {
+  background: var(--navy-deep);
+}
+
+.modalConfirm:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 480px) {
+  .picker {
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .header {
+    padding: 14px 16px;
+  }
+
+  .classInfo,
+  .search {
+    padding: 12px 16px;
+  }
+
+  .sectionHeader,
+  .row {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}

@@ -37,6 +37,13 @@ const InboxIcon = () => (
   </svg>
 );
 
+const ClockIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10" />
+    <polyline points="12 6 12 12 16 14" />
+  </svg>
+);
+
 /**
  * Format badge count - show "9+" for counts above 9
  */
@@ -50,6 +57,11 @@ const NAV_MENU = [
     href: "/instructor/dashboard",
     label: "Schedule",
     icon: <CalendarIcon />,
+  },
+  {
+    href: "/instructor/availability",
+    label: "Availability",
+    icon: <ClockIcon />,
   },
   {
     href: "/instructor/inbox",
@@ -75,13 +87,19 @@ const NAV_PROFILE = [
   },
 ];
 
-// Mobile bottom tabs - Schedule, Inbox, Resources (Profile is in topbar)
+// Mobile bottom tabs - Schedule, Availability, Inbox, Resources (Profile is in topbar)
 const MOBILE_TABS = [
   {
     href: "/instructor/dashboard",
     label: "Schedule",
     icon: <CalendarIcon />,
     activeFor: ["/instructor/dashboard"],
+  },
+  {
+    href: "/instructor/availability",
+    label: "Hours",
+    icon: <ClockIcon />,
+    activeFor: ["/instructor/availability"],
   },
   {
     href: "/instructor/inbox",

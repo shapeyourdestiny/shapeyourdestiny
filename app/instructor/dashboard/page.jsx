@@ -4,6 +4,7 @@ import {
   getInstructorClasses,
 } from "@/lib/schedule/instructor-queries";
 import { getMyPendingReviews } from "@/lib/instructor/session-reviews";
+import { getMyAvailability } from "@/lib/availability/queries";
 import styles from "./page.module.css";
 import InstructorSchedule from "./InstructorSchedule";
 
@@ -67,9 +68,9 @@ export default async function InstructorDashboardPage() {
   }
 
   // Fetch schedule data using the profile ID
-  let nextSession, instructorClasses, calendarFeed, pendingReviews;
+  let nextSession, instructorClasses, calendarFeed, pendingReviews, availability;
   try {
-    [nextSession, instructorClasses, { data: calendarFeed }, pendingReviews] = await Promise.all([
+    [nextSession, instructorClasses, { data: calendarFeed }, pendingReviews, availability] = await Promise.all([
       getNextSession(profile.id),
       getInstructorClasses(profile.id),
       supabase
@@ -78,6 +79,7 @@ export default async function InstructorDashboardPage() {
         .eq("profile_id", profile.id)
         .single(),
       getMyPendingReviews(),
+      getMyAvailability(),
     ]);
   } catch (e) {
     console.error("Error fetching dashboard data:", e);
@@ -85,6 +87,7 @@ export default async function InstructorDashboardPage() {
     instructorClasses = [];
     calendarFeed = null;
     pendingReviews = [];
+    availability = null;
   }
 
   return (
@@ -96,6 +99,7 @@ export default async function InstructorDashboardPage() {
         classes={instructorClasses}
         calendarEnabled={calendarFeed?.enabled ?? false}
         pendingReviews={pendingReviews || []}
+        availability={availability}
       />
     </div>
   );

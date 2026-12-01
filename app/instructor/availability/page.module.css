@@ -1,0 +1,489 @@
+.page {
+  max-width: 480px;
+  padding: 0 20px 100px;
+}
+
+/* Header */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  font-size: 20px;
+  margin: 0;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.statusPill.set {
+  background: rgba(79, 163, 71, 0.12);
+  color: var(--green);
+}
+
+.statusPill.notSet {
+  background: var(--tint-deep);
+  color: var(--ink-soft);
+}
+
+.statusPill svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Legend */
+.legend {
+  background: var(--tint);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+
+.legendTitle {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.legendItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.legendDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--navy);
+}
+
+/* Day Cards */
+.dayCards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.dayCard {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+}
+
+.dayHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.dayName {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.dayStatus {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.dayStatus.available {
+  color: var(--green);
+}
+
+.blockButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.blockBtn {
+  flex: 1;
+  min-height: 52px;
+  background: var(--tint);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.blockBtn:hover {
+  border-color: var(--navy);
+}
+
+.blockBtn.selected {
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.blockLabel {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.blockBtn.selected .blockLabel {
+  color: #fff;
+}
+
+.blockHint {
+  font-size: 10px;
+  color: var(--ink-soft);
+}
+
+.blockBtn.selected .blockHint {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Quick Actions */
+.quickActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.quickBtn {
+  background: var(--tint);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.quickBtn:hover {
+  background: var(--tint-deep);
+  color: var(--navy);
+}
+
+/* Settings Card */
+.settingsCard {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+.settingRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--tint);
+}
+
+.settingRow:first-child {
+  padding-top: 0;
+}
+
+.settingRow:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.settingLabel {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.settingHint {
+  font-size: 11px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* Stepper */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.stepperBtn {
+  width: 32px;
+  height: 32px;
+  background: var(--tint);
+  border: none;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--ink-soft);
+  transition: all 0.15s ease;
+}
+
+.stepperBtn:hover:not(:disabled) {
+  background: var(--tint-deep);
+  color: var(--navy);
+}
+
+.stepperBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepperBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.stepperValue {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--navy);
+  min-width: 32px;
+  text-align: center;
+}
+
+.stepperValue.notSet {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+/* Note Input */
+.noteInput {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 10px;
+  font-family: "Nunito", sans-serif;
+  font-size: 13px;
+  background: var(--tint);
+  resize: none;
+  min-height: 60px;
+  transition: all 0.15s ease;
+}
+
+.noteInput:focus {
+  outline: none;
+  border-color: var(--navy);
+  background: #fff;
+}
+
+.charCount {
+  font-size: 11px;
+  color: var(--ink-soft);
+  text-align: right;
+  margin-top: 4px;
+}
+
+.charCount.warn {
+  color: var(--orange-dark);
+}
+
+/* Classes That Fit */
+.fittingCard {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+.fittingHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.fittingCard h3 {
+  font-size: 14px;
+  margin: 0;
+}
+
+.fittingCount {
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  background: rgba(79, 163, 71, 0.12);
+  color: var(--green);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.fittingList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fittingItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+
+.fittingSchool {
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.fittingTime {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.fitPill {
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.fitPill.fits {
+  background: rgba(79, 163, 71, 0.12);
+  color: var(--green);
+}
+
+.fitPill.partial {
+  background: rgba(242, 166, 94, 0.14);
+  color: var(--orange-dark);
+}
+
+.emptyFitting {
+  text-align: center;
+  padding: 20px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+/* Sticky Save Bar */
+.saveBar {
+  position: fixed;
+  bottom: 68px;
+  left: 0;
+  right: 0;
+  padding: 12px 20px;
+  background: linear-gradient(to top, var(--paper) 70%, transparent);
+  z-index: 90;
+}
+
+@media (min-width: 761px) {
+  .saveBar {
+    bottom: 20px;
+    left: 220px;
+    max-width: 480px;
+    right: auto;
+  }
+}
+
+.saveBtn {
+  width: 100%;
+  background: var(--navy);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 14px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.saveBtn:hover:not(:disabled) {
+  background: var(--navy-deep);
+}
+
+.saveBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.saveBtn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  bottom: 140px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--navy);
+  color: #fff;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-family: "Baloo 2", sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  z-index: 100;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+/* Error */
+.error {
+  background: rgba(224, 89, 76, 0.1);
+  color: var(--red);
+  padding: 12px 16px;
+  border-radius: 12px;
+  font-size: 13px;
+  margin-bottom: 20px;
+}

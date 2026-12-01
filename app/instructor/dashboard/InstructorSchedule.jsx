@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import styles from "./InstructorSchedule.module.css";
 import ClassDetailsSheet from "./ClassDetailsSheet";
@@ -131,11 +131,25 @@ function getTodayStr() {
   return `${y}-${m}-${d}`;
 }
 
-export default function InstructorSchedule({ nextSession, classes, calendarEnabled, pendingReviews = [] }) {
+export default function InstructorSchedule({ nextSession, classes, calendarEnabled, pendingReviews = [], availability = null }) {
   const [selectedClass, setSelectedClass] = useState(null);
   const [promoVisible, setPromoVisible] = useState(getInitialPromoVisible);
+  const [availabilityNudgeDismissed, setAvailabilityNudgeDismissed] = useState(false);
   const hasClasses = classes && classes.length > 0;
   const today = getTodayStr();
+
+  // Check if availability is stale (older than 90 days)
+  const updatedAt = availability?.updated_at;
+  const availabilityStale = useMemo(() => {
+    if (!updatedAt) return false;
+    const now = new Date();
+    const updated = new Date(updatedAt);
+    const diffMs = now.getTime() - updated.getTime();
+    return diffMs > 90 * 24 * 60 * 60 * 1000;
+  }, [updatedAt]);
+
+  // Show availability prompt when no availability is set
+  const hasAvailability = availability && Object.keys(availability.blocks || {}).length > 0;
 
   // Check if there are pending semester reviews
   const hasPendingReviews = pendingReviews.length > 0;
@@ -285,6 +299,46 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
             </svg>
           </button>
         </Link>
+      )}
+
+      {/* Availability Prompt Card - when no availability set */}
+      {!hasAvailability && (
+        <Link href="/instructor/availability" className={styles.availabilityPromo}>
+          <div className={styles.availabilityPromoIcon}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <polyline points="12 6 12 12 16 14" />
+            </svg>
+          </div>
+          <div className={styles.availabilityPromoText}>
+            <span className={styles.availabilityPromoTitle}>Tell us when you can teach</span>
+            <span className={styles.availabilityPromoSub}>Set your weekly availability</span>
+          </div>
+          <svg className={styles.availabilityPromoChevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M9 18l6-6-6-6" />
+          </svg>
+        </Link>
+      )}
+
+      {/* Availability Nudge Banner - when availability is older than 90 days */}
+      {hasAvailability && availabilityStale && !availabilityNudgeDismissed && (
+        <div className={styles.availabilityNudge}>
+          <div className={styles.nudgeContent}>
+            <span className={styles.nudgeText}>Is your availability still correct?</span>
+          </div>
+          <div className={styles.nudgeActions}>
+            <Link href="/instructor/availability" className={styles.nudgeUpdateBtn}>
+              Update
+            </Link>
+            <button
+              type="button"
+              className={styles.nudgeConfirmBtn}
+              onClick={() => setAvailabilityNudgeDismissed(true)}
+            >
+              Yes, still right
+            </button>
+          </div>
+        </div>
       )}
 
       {/* My Classes Section */}

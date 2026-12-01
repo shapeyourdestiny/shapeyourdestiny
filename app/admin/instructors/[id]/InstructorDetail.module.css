@@ -675,6 +675,76 @@
   margin-top: 20px;
 }
 
+/* Availability Section */
+.availabilityGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.availabilityDay {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.availabilityDayName {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  min-width: 32px;
+}
+
+.availabilityBlocks {
+  display: flex;
+  gap: 6px;
+}
+
+.availabilityBlock {
+  width: 28px;
+  height: 20px;
+  background: var(--tint);
+  border-radius: 4px;
+}
+
+.availabilityBlockFilled {
+  background: var(--navy);
+}
+
+.availabilityMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.availabilityMetaRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.availabilityMetaRow span:first-child {
+  color: var(--ink-soft);
+}
+
+.availabilityMetaRow span:last-child {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+}
+
+.availabilityUpdated {
+  font-size: 11px;
+  color: var(--ink-soft);
+  margin-top: 8px;
+}
+
+.availabilityUpdated.stale {
+  color: var(--orange-dark);
+}
+
 /* Session rows */
 .sessionRow {
   display: flex;

@@ -16,6 +16,7 @@ import {
 import NotesHistory from "./NotesHistory";
 import AttendanceTab from "./AttendanceTab";
 import { formatPhone } from "@/lib/format";
+import { TIME_BLOCKS, WEEKDAYS } from "@/lib/availability/blocks";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -65,6 +66,14 @@ function formatSessionDate(dateStr) {
   return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}`;
 }
 
+function isStale(dateStr) {
+  if (!dateStr) return false;
+  const d = new Date(dateStr);
+  const now = new Date();
+  const days = (now - d) / (1000 * 60 * 60 * 24);
+  return days > 90;
+}
+
 const CALENDAR_APPS = {
   apple: "Apple Calendar",
   google: "Google Calendar",
@@ -72,7 +81,7 @@ const CALENDAR_APPS = {
   other: "other app",
 };
 
-export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [] }) {
+export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -556,6 +565,58 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                     {savingPay ? "Saving..." : "Save"}
                   </button>
                 </div>
+              )}
+            </div>
+
+            {/* Availability Section */}
+            <div className={styles.sectionCard}>
+              <div className={styles.sectionHeader}>
+                <h3>Availability</h3>
+              </div>
+              {availability && Object.keys(availability.blocks || {}).length > 0 ? (
+                <>
+                  <div className={styles.availabilityGrid}>
+                    {WEEKDAYS.map((day) => {
+                      const dayBlocks = availability.blocks[day] || [];
+                      return (
+                        <div key={day} className={styles.availabilityDay}>
+                          <span className={styles.availabilityDayName}>{day}</span>
+                          <div className={styles.availabilityBlocks}>
+                            {Object.keys(TIME_BLOCKS).map((blockId) => (
+                              <div
+                                key={blockId}
+                                className={`${styles.availabilityBlock} ${
+                                  dayBlocks.includes(blockId) ? styles.availabilityBlockFilled : ""
+                                }`}
+                                title={TIME_BLOCKS[blockId].label}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {availability.max_classes_per_week != null && (
+                    <div className={styles.detailRow}>
+                      <span>Max classes/week</span>
+                      <span>{availability.max_classes_per_week}</span>
+                    </div>
+                  )}
+                  {availability.note && (
+                    <div className={styles.detailRow}>
+                      <span>Note</span>
+                      <span>{availability.note}</span>
+                    </div>
+                  )}
+                  <p className={`${styles.availabilityUpdated} ${isStale(availability.updated_at) ? styles.stale : ""}`}>
+                    Last updated: {availability.updated_at
+                      ? formatDate(availability.updated_at)
+                      : "—"}
+                    {isStale(availability.updated_at) && " (stale)"}
+                  </p>
+                </>
+              ) : (
+                <p className={styles.emptyNote}>No availability set yet</p>
               )}
             </div>
           </div>
