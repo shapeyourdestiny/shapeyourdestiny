@@ -1,0 +1,63 @@
+.trustBar {
+  position: relative;
+  z-index: 10;
+  margin-top: -40px;
+  padding: 0 28px;
+}
+@media (max-width: 600px) {
+  .trustBar { margin-top: -30px; padding: 0 16px; }
+}
+
+.card {
+  max-width: 1000px;
+  margin: 0 auto;
+  background: var(--paper);
+  border-radius: 20px;
+  padding: 24px 40px;
+  box-shadow: 0 10px 40px rgba(20, 44, 107, 0.12);
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .card { padding: 20px 24px; }
+}
+
+.label {
+  font-family: var(--font-baloo), 'Baloo 2', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink-soft);
+  margin-bottom: 20px;
+}
+
+.logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px 32px;
+}
+@media (max-width: 600px) {
+  .logos { gap: 16px 20px; }
+}
+
+.logoWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+  filter: grayscale(100%);
+  opacity: 0.6;
+  transition: filter 0.2s ease, opacity 0.2s ease;
+}
+.logoWrap:hover .logo {
+  filter: grayscale(0%);
+  opacity: 1;
+}
+@media (max-width: 600px) {
+  .logo { height: 32px; }
+}

@@ -1,13 +1,19 @@
 import Image from "next/image";
 import styles from "./Hero.module.css";
 
-export default function Hero() {
+export default function Hero({
+  eyebrow = "Children's Youth Programs",
+  additionalLine,
+  parentsNote,
+}) {
   return (
     <section className={styles.hero}>
       <div className={styles.heroGrid}>
         <div>
-          <p className={styles.eyebrow}>Children&apos;s Youth Programs</p>
+          <p className={styles.eyebrow}>{eyebrow}</p>
           <h1 className={styles.title}>Wellness and Confidence for Every Child</h1>
+          {additionalLine && <p className={styles.additionalLine}>{additionalLine}</p>}
+          {parentsNote && <p className={styles.parentsNote}>{parentsNote}</p>}
           <div className={styles.ctas}>
             <a className="btn btnPrimary" href="/contact">
               Bring this program to my school

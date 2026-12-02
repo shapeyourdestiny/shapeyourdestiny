@@ -7,6 +7,7 @@ import styles from "./page.module.css";
 
 const REASONS = [
   { value: "school", label: "Bring the program to my school", caption: "Youth Wellness Program inquiry", messageLabel: "Tell us about your school", messagePlaceholder: "Grade levels, number of students, what you're hoping to achieve..." },
+  { value: "parent", label: "Find a program for my child", caption: "Parent inquiry", messageLabel: "Tell us about your child and what you're looking for", messagePlaceholder: "Child's age, school, what programs you're interested in..." },
   { value: "intramurals", label: "Intramural sports for my school", caption: "Intramural Sports inquiry", messageLabel: "Tell us about your school", messagePlaceholder: "Grade levels, which sports you're interested in, available outdoor space..." },
   { value: "corporate", label: "Corporate wellness for my staff", caption: "Educator training inquiry", messageLabel: "Tell us about your organization", messagePlaceholder: "Team size, current wellness initiatives, goals..." },
   { value: "general", label: "General questions", caption: "General inquiry", messageLabel: "Your message", messagePlaceholder: "How can we help?" },
@@ -15,7 +16,7 @@ const REASONS = [
 
 export default function ContactForm() {
   const searchParams = useSearchParams();
-  const topicParam = searchParams.get("topic");
+  const topicParam = searchParams.get("topic") || searchParams.get("interest");
   const initialReason = REASONS.find(r => r.value === topicParam)?.value || "school";
   const [reason, setReason] = useState(initialReason);
   const [status, setStatus] = useState("idle"); // idle | sending | success | error

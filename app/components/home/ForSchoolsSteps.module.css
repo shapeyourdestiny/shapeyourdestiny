@@ -1,0 +1,80 @@
+.section {
+  padding: 100px 0;
+  background: var(--deep, #14235A);
+}
+@media (max-width: 768px) {
+  .section { padding: 60px 0; }
+}
+
+.container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 28px;
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  font-family: var(--font-baloo), 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold, #E8C36A);
+  background: rgba(232, 195, 106, 0.15);
+  padding: 8px 14px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.heading {
+  font-size: clamp(28px, 4vw, 40px);
+  color: #fff;
+  margin-bottom: 48px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+@media (max-width: 900px) {
+  .steps { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 600px) {
+  .steps { grid-template-columns: 1fr; gap: 20px; }
+}
+
+.step {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  padding: 32px 24px;
+  text-align: left;
+}
+
+.stepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: var(--orange);
+  color: #fff;
+  font-family: var(--font-baloo), 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  border-radius: 50%;
+  margin-bottom: 20px;
+}
+
+.stepTitle {
+  font-size: 18px;
+  color: #fff;
+  margin-bottom: 10px;
+}
+
+.stepDesc {
+  font-size: 15px;
+  color: var(--on-navy-soft);
+  line-height: 1.55;
+}

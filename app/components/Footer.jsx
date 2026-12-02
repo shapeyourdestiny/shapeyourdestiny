@@ -28,10 +28,10 @@ export default function Footer() {
           <div className={styles.links}>
             <div className={styles.column}>
               <h4>Programs</h4>
-              <Link href="/">Children&apos;s Wellness</Link>
+              <Link href="/youth-wellness">Youth Wellness and Yoga</Link>
               <Link href="/intramural-sports">Intramural Sports</Link>
-              <a href="http://campshape.org" target="_blank" rel="noopener noreferrer">Camp Shape Summer Camp</a>
-              <Link href="/corporate-training">Corporate Training</Link>
+              <a href="http://campshape.org" target="_blank" rel="noopener noreferrer">Camp Shape</a>
+              <Link href="/corporate-training">Staff Wellness</Link>
             </div>
 
             <div className={styles.column}>
@@ -45,7 +45,7 @@ export default function Footer() {
               <h4>Connect</h4>
               <Link href="/our-team">Our Team</Link>
               <Link href="/contact">Contact Us</Link>
-              <Link href="/contact">Bring Us to Your School</Link>
+              <a href="tel:+19096843095">(909) 684-3095</a>
             </div>
 
             <div className={styles.column}>
