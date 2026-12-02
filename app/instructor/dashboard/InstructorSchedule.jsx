@@ -149,7 +149,7 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
   }, [updatedAt]);
 
   // Show availability prompt when no availability is set
-  const hasAvailability = availability && Object.keys(availability.blocks || {}).length > 0;
+  const hasAvailability = availability && Object.keys(availability.hours || {}).length > 0;
 
   // Check if there are pending semester reviews
   const hasPendingReviews = pendingReviews.length > 0;
