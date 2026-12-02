@@ -1,15 +1,11 @@
 .page {
   max-width: 480px;
-  padding: 0 20px 100px;
+  padding: 0 20px 180px;
 }
 
 /* Header */
 .header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
   margin-bottom: 8px;
-  gap: 12px;
 }
 
 .header h1 {
@@ -24,7 +20,7 @@
   font-size: 13px;
   color: var(--ink-soft);
   line-height: 1.45;
-  margin: 0 0 16px;
+  margin: 0 0 10px;
 }
 
 .updatedPill {
@@ -38,7 +34,6 @@
   border-radius: 999px;
   background: rgba(79, 163, 71, 0.12);
   color: var(--green);
-  flex-shrink: 0;
 }
 
 .updatedPill svg {
@@ -46,12 +41,30 @@
   height: 12px;
 }
 
+.notSetPill {
+  display: inline-flex;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink-soft);
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 10px 0 0;
+  font-style: italic;
+}
+
 /* Day Cards */
 .dayCards {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 20px;
+  margin: 16px 0;
 }
 
 .dayCard {
@@ -62,11 +75,14 @@
   box-shadow: var(--shadow);
 }
 
+.dayCardOff {
+  background: #F7F8FB;
+}
+
 .dayHeader {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
 }
 
 .dayName {
@@ -76,34 +92,52 @@
   color: var(--ink);
 }
 
-.statusPill {
-  font-family: "Nunito", sans-serif;
-  font-weight: 800;
-  font-size: 11px;
-  padding: 3px 9px;
+/* Toggle Switch */
+.toggle {
+  width: 46px;
+  height: 28px;
   border-radius: 999px;
+  background: #D7DEEC;
+  border: none;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
 }
 
-.statusOk {
-  background: rgba(79, 163, 71, 0.12);
-  color: var(--green);
+.toggle::after {
+  content: "";
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  left: 3px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: left 0.2s ease;
 }
 
-.statusPart {
-  background: rgba(242, 166, 94, 0.14);
-  color: #B5651D;
+.toggleOn {
+  background: var(--navy);
 }
 
-.statusNo {
-  background: rgba(224, 89, 76, 0.12);
-  color: var(--red);
+.toggleOn::after {
+  left: 21px;
+}
+
+.offText {
+  font-size: 13px;
+  font-weight: 700;
+  color: #8A93AE;
+  margin-top: 4px;
 }
 
 /* Timeline */
 .timeline {
   position: relative;
   height: 10px;
-  margin-bottom: 4px;
+  margin: 12px 0 4px;
 }
 
 .timelineTrack {
@@ -112,16 +146,17 @@
   left: 0;
   right: 0;
   height: 10px;
-  background: rgba(79, 163, 71, 0.15);
+  background: #ECEFF5;
   border-radius: 999px;
   overflow: hidden;
 }
 
-.timelineUnavailable {
+.timelineAvailable {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(224, 89, 76, 0.4);
+  background: var(--teal);
+  border-radius: 999px;
 }
 
 .timelineTicks {
@@ -133,41 +168,28 @@
   padding: 0 2px;
 }
 
-/* Unavailable Block */
-.unavailableBlock {
+/* Range Block */
+.rangeBlock {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-top: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  background: rgba(224, 89, 76, 0.1);
-  font-size: 13px;
-  font-weight: 700;
-  color: #7A2A23;
+  background: #E3F3F6;
+  font-size: 14px;
+  font-weight: 800;
+  color: #1E5F6C;
 }
 
-.removeBtn {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
+.editBtn {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy);
+  background: none;
   border: none;
   cursor: pointer;
-  color: #7A2A23;
-  transition: background 0.15s ease;
-}
-
-.removeBtn:hover {
-  background: rgba(224, 89, 76, 0.15);
-}
-
-.removeBtn svg {
-  width: 16px;
-  height: 16px;
+  padding: 4px 8px;
 }
 
 /* Add Button */
@@ -189,10 +211,6 @@
 .addBtn svg {
   width: 16px;
   height: 16px;
-}
-
-.addBtn:hover {
-  color: var(--navy-deep);
 }
 
 /* Editor */
@@ -261,7 +279,7 @@
   letter-spacing: 0.03em;
 }
 
-.timeInput select {
+.timeInput input[type="time"] {
   height: 44px;
   padding: 0 12px;
   border: 1.5px solid var(--tint-deep);
@@ -271,14 +289,9 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--ink);
-  cursor: pointer;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235A6385' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 12px center;
 }
 
-.timeInput select:focus {
+.timeInput input[type="time"]:focus {
   outline: none;
   border-color: var(--navy);
 }
@@ -320,13 +333,110 @@
   color: #fff;
 }
 
+/* Actions Card (Copy/Clear) */
+.actionsCard {
+  background: var(--paper);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+
+.copySection {
+  margin-bottom: 10px;
+}
+
+.copyLabel {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+}
+
+.copyRow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.copySelect {
+  height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 10px;
+  background: #fff;
+  font-family: "Nunito", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.copyTargets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.copyTarget {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.copyTarget input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.copyBtn {
+  padding: 8px 14px;
+  background: var(--navy);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.copyBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.clearBtn {
+  width: 100%;
+  padding: 10px;
+  background: none;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 10px;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.clearBtn:hover {
+  border-color: var(--red);
+  color: var(--red);
+}
+
 /* Settings Card */
 .settingsCard {
   background: var(--paper);
   border-radius: 16px;
   padding: 18px;
   box-shadow: var(--shadow);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .settingRow {
@@ -447,7 +557,7 @@
   border-radius: 16px;
   padding: 18px;
   box-shadow: var(--shadow);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .fittingHeader {
@@ -525,6 +635,14 @@
   font-size: 13px;
 }
 
+/* Help Line */
+.helpLine {
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: center;
+  margin: 10px 0;
+}
+
 /* Sticky Save Bar */
 .saveBar {
   position: fixed;
@@ -573,11 +691,6 @@
   cursor: not-allowed;
 }
 
-.saveBtn svg {
-  width: 18px;
-  height: 18px;
-}
-
 /* Toast */
 .toast {
   position: fixed;
@@ -613,5 +726,5 @@
   padding: 12px 16px;
   border-radius: 12px;
   font-size: 13px;
-  margin-bottom: 20px;
+  margin: 10px 0;
 }

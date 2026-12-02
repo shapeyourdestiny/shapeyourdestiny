@@ -19,10 +19,11 @@ import { formatPhone } from "@/lib/format";
 import {
   TIME_BLOCKS,
   WEEKDAYS,
-  getDayStatus,
-  minutesToTime,
-  timeToMinutes,
   toDayFull,
+  formatRange,
+  DAY_START_TIME,
+  DAY_END_TIME,
+  QUICK_PICKS,
 } from "@/lib/availability/blocks";
 import {
   adminUpdateAvailabilityAction,
@@ -116,24 +117,25 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   const [payRateInput, setPayRateInput] = useState(initialPayRate?.toString() || "");
   const [savingPay, setSavingPay] = useState(false);
 
-  // Availability state - use new format if available, otherwise convert from legacy
-  const getInitialUnavailable = () => {
-    if (availability?.unavailable && Object.keys(availability.unavailable).length > 0) {
-      return availability.unavailable;
+  // Availability state - use new hours format
+  const getInitialHours = () => {
+    if (availability?.hours && Object.keys(availability.hours).length > 0) {
+      return availability.hours;
     }
     return {};
   };
   const [editingAvailability, setEditingAvailability] = useState(false);
-  const [availUnavailable, setAvailUnavailable] = useState(getInitialUnavailable());
+  const [availHours, setAvailHours] = useState(getInitialHours());
   const [availMaxClasses, setAvailMaxClasses] = useState(availability?.max_classes_per_week ?? "");
   const [availNote, setAvailNote] = useState(availability?.note || "");
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [sendingReminder, setSendingReminder] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  // Helper to check if availability has data (either format)
+  // Helper to check if availability has data (all formats)
   const hasAvailabilityData = (avail) => {
     if (!avail) return false;
+    if (avail.hours && Object.keys(avail.hours).length > 0) return true;
     if (avail.unavailable && Object.keys(avail.unavailable).length > 0) return true;
     if (avail.blocks && Object.keys(avail.blocks).length > 0) return true;
     return false;
@@ -627,61 +629,41 @@ export default function InstructorDetail({ instructor, districts = [], notesData
               <div className={styles.availLegend}>
                 <div className={styles.availLegendItem}>
                   <div className={`${styles.availLegendDot} ${styles.availLegendDotAvailable}`} />
-                  <span>Available</span>
+                  <span>Can teach</span>
                 </div>
                 <div className={styles.availLegendItem}>
                   <div className={`${styles.availLegendDot} ${styles.availLegendDotUnavailable}`} />
-                  <span>Can&apos;t work</span>
+                  <span>Not available</span>
                 </div>
               </div>
 
               {editingAvailability ? (
                 <>
-                  {/* Edit Mode - New unavailable format */}
+                  {/* Edit Mode - Hours you CAN teach format */}
                   <div className={styles.unavailabilityGrid}>
                     {WEEKDAYS.map((day) => {
-                      const dayData = availUnavailable[day];
-                      const status = getDayStatus(dayData);
+                      const dayHours = availHours[day];
+                      const isOn = dayHours && dayHours.length > 0;
 
                       return (
                         <div key={day} className={styles.unavailDayCard}>
                           <div className={styles.unavailDayHeader}>
                             <span className={styles.unavailDayName}>{toDayFull(day)}</span>
-                            <span className={`${styles.unavailStatusPill} ${
-                              status === "available" ? styles.statusAvailable :
-                              status === "partial" ? styles.statusPartial :
-                              styles.statusUnavailable
-                            }`}>
-                              {status === "available" ? "Available" : status === "partial" ? "Partial" : "Off"}
+                            <span className={`${styles.unavailStatusPill} ${isOn ? styles.statusAvailable : styles.statusUnavailable}`}>
+                              {isOn ? "On" : "Off"}
                             </span>
                           </div>
 
-                          {/* Show existing unavailable times */}
-                          {dayData === "all_day" && (
-                            <div className={styles.unavailBlock}>
-                              <span>Can&apos;t work all day</span>
-                              <button
-                                type="button"
-                                className={styles.unavailRemoveBtn}
-                                onClick={() => setAvailUnavailable((prev) => {
-                                  const { [day]: _, ...rest } = prev;
-                                  return rest;
-                                })}
-                              >
-                                &times;
-                              </button>
-                            </div>
-                          )}
-
-                          {Array.isArray(dayData) && dayData.map((range, i) => (
+                          {/* Show existing available hours */}
+                          {isOn && dayHours.map((range, i) => (
                             <div key={i} className={styles.unavailBlock}>
                               <span>
-                                Can&apos;t work {minutesToTime(timeToMinutes(range.start))} to {minutesToTime(timeToMinutes(range.end))}
+                                {formatRange(range)}
                               </span>
                               <button
                                 type="button"
                                 className={styles.unavailRemoveBtn}
-                                onClick={() => setAvailUnavailable((prev) => {
+                                onClick={() => setAvailHours((prev) => {
                                   const existing = prev[day];
                                   if (Array.isArray(existing)) {
                                     const newRanges = existing.filter((_, idx) => idx !== i);
@@ -700,46 +682,44 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                           ))}
 
                           {/* Quick add buttons */}
-                          {status !== "unavailable" && (
-                            <div className={styles.unavailQuickButtons}>
+                          <div className={styles.unavailQuickButtons}>
+                            {!isOn && (
                               <button
                                 type="button"
                                 className={styles.unavailQuickBtn}
-                                onClick={() => setAvailUnavailable((prev) => ({
+                                onClick={() => setAvailHours((prev) => ({
                                   ...prev,
-                                  [day]: "all_day"
+                                  [day]: [{ start: DAY_START_TIME, end: DAY_END_TIME }]
                                 }))}
                               >
                                 All day
                               </button>
-                              <button
-                                type="button"
-                                className={styles.unavailQuickBtn}
-                                onClick={() => setAvailUnavailable((prev) => {
-                                  const existing = prev[day];
-                                  const newRange = { start: "07:00", end: "11:30" };
-                                  if (existing === "all_day") return prev;
-                                  const existingRanges = Array.isArray(existing) ? existing : [];
-                                  return { ...prev, [day]: [...existingRanges, newRange] };
-                                })}
-                              >
-                                + Morning
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.unavailQuickBtn}
-                                onClick={() => setAvailUnavailable((prev) => {
-                                  const existing = prev[day];
-                                  const newRange = { start: "14:30", end: "19:00" };
-                                  if (existing === "all_day") return prev;
-                                  const existingRanges = Array.isArray(existing) ? existing : [];
-                                  return { ...prev, [day]: [...existingRanges, newRange] };
-                                })}
-                              >
-                                + After 2:30
-                              </button>
-                            </div>
-                          )}
+                            )}
+                            <button
+                              type="button"
+                              className={styles.unavailQuickBtn}
+                              onClick={() => setAvailHours((prev) => {
+                                const existing = prev[day];
+                                const newRange = { start: QUICK_PICKS.mornings.start, end: QUICK_PICKS.mornings.end };
+                                const existingRanges = Array.isArray(existing) ? existing : [];
+                                return { ...prev, [day]: [...existingRanges, newRange] };
+                              })}
+                            >
+                              + Mornings
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.unavailQuickBtn}
+                              onClick={() => setAvailHours((prev) => {
+                                const existing = prev[day];
+                                const newRange = { start: QUICK_PICKS.after_school.start, end: QUICK_PICKS.after_school.end };
+                                const existingRanges = Array.isArray(existing) ? existing : [];
+                                return { ...prev, [day]: [...existingRanges, newRange] };
+                              })}
+                            >
+                              + After school
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -775,7 +755,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                       className={styles.payCancelBtn}
                       onClick={() => {
                         setEditingAvailability(false);
-                        setAvailUnavailable(getInitialUnavailable());
+                        setAvailHours(getInitialHours());
                         setAvailMaxClasses(availability?.max_classes_per_week ?? "");
                         setAvailNote(availability?.note || "");
                       }}
@@ -790,7 +770,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                         setSavingAvailability(true);
                         const result = await adminUpdateAvailabilityAction(
                           instructor.id,
-                          availUnavailable,
+                          availHours,
                           availMaxClasses === "" ? null : Number(availMaxClasses),
                           availNote || null
                         );
@@ -810,47 +790,37 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                 </>
               ) : hasAvailabilityData(availability) ? (
                 <>
-                  {/* Display Mode - Support both formats */}
+                  {/* Display Mode - Hours you CAN teach format */}
                   <div className={styles.unavailabilityGrid}>
                     {WEEKDAYS.map((day) => {
-                      // Use new format if available, otherwise use legacy
-                      const dayUnavailable = availability.unavailable?.[day];
+                      // Use hours format if available, otherwise use legacy formats
+                      const dayHours = availability.hours?.[day];
                       const dayBlocks = availability.blocks?.[day] || [];
-                      const hasNewFormat = availability.unavailable && Object.keys(availability.unavailable).length > 0;
+                      const hasHoursFormat = availability.hours && Object.keys(availability.hours).length > 0;
 
-                      let status = "available";
-                      if (hasNewFormat) {
-                        status = getDayStatus(dayUnavailable);
-                      } else {
-                        // Legacy: if blocks exist, instructor is available during those blocks
-                        status = dayBlocks.length === 3 ? "available" : dayBlocks.length > 0 ? "partial" : "unavailable";
-                      }
+                      const isOn = hasHoursFormat
+                        ? dayHours && dayHours.length > 0
+                        : dayBlocks.length > 0;
 
                       return (
                         <div key={day} className={styles.unavailDayCard}>
                           <div className={styles.unavailDayHeader}>
                             <span className={styles.unavailDayName}>{toDayFull(day)}</span>
-                            <span className={`${styles.unavailStatusPill} ${
-                              status === "available" ? styles.statusAvailable :
-                              status === "partial" ? styles.statusPartial :
-                              styles.statusUnavailable
-                            }`}>
-                              {status === "available" ? "Available" : status === "partial" ? "Partial" : "Off"}
+                            <span className={`${styles.unavailStatusPill} ${isOn ? styles.statusAvailable : styles.statusUnavailable}`}>
+                              {isOn ? "On" : "Off"}
                             </span>
                           </div>
 
-                          {hasNewFormat ? (
+                          {hasHoursFormat ? (
                             <>
-                              {dayUnavailable === "all_day" && (
-                                <div className={styles.unavailBlockDisplay}>Can&apos;t work all day</div>
-                              )}
-                              {Array.isArray(dayUnavailable) && dayUnavailable.map((range, i) => (
-                                <div key={i} className={styles.unavailBlockDisplay}>
-                                  Can&apos;t work {minutesToTime(timeToMinutes(range.start))} to {minutesToTime(timeToMinutes(range.end))}
-                                </div>
-                              ))}
-                              {!dayUnavailable && (
-                                <div className={styles.unavailAvailableLabel}>Available all day</div>
+                              {dayHours && dayHours.length > 0 ? (
+                                dayHours.map((range, i) => (
+                                  <div key={i} className={styles.unavailAvailableLabel}>
+                                    {formatRange(range)}
+                                  </div>
+                                ))
+                              ) : (
+                                <div className={styles.unavailBlockDisplay}>Not available</div>
                               )}
                             </>
                           ) : (
@@ -913,23 +883,23 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                         const dateStr = `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getMonth()]} ${date.getDate()}`;
                         const changes = [];
 
-                        // Check both formats for history
-                        const beforeUnavail = entry.before?.unavailable || {};
-                        const afterUnavail = entry.after?.unavailable || {};
+                        // Check all formats for history
+                        const beforeHours = entry.before?.hours || {};
+                        const afterHours = entry.after?.hours || {};
                         const beforeBlocks = entry.before?.blocks || {};
                         const afterBlocks = entry.after?.blocks || {};
 
                         for (const day of WEEKDAYS) {
-                          // New format changes
-                          if (JSON.stringify(beforeUnavail[day]) !== JSON.stringify(afterUnavail[day])) {
-                            const before = beforeUnavail[day];
-                            const after = afterUnavail[day];
-                            if (after === "all_day" && before !== "all_day") {
-                              changes.push(`${day} marked off`);
-                            } else if (before === "all_day" && after !== "all_day") {
-                              changes.push(`${day} now available`);
-                            } else if (Array.isArray(after) && after.length > 0) {
-                              changes.push(`${day} times changed`);
+                          // Hours format changes
+                          if (JSON.stringify(beforeHours[day]) !== JSON.stringify(afterHours[day])) {
+                            const before = beforeHours[day];
+                            const after = afterHours[day];
+                            if ((!before || before.length === 0) && after && after.length > 0) {
+                              changes.push(`${day} turned on`);
+                            } else if (before && before.length > 0 && (!after || after.length === 0)) {
+                              changes.push(`${day} turned off`);
+                            } else if (after && after.length > 0) {
+                              changes.push(`${day} hours changed`);
                             }
                           }
 

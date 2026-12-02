@@ -4,13 +4,15 @@ import { useState, useCallback } from "react";
 import {
   WEEKDAYS,
   QUICK_PICKS,
-  DAY_START,
-  DAY_END,
+  DAY_START_TIME,
+  DAY_END_TIME,
+  DAY_START_DISPLAY,
+  DAY_END_DISPLAY,
   timeToMinutes,
-  minutesToTime,
-  minutesToTime24,
   getDayStatus,
-  getUnavailableBarSegments,
+  getAvailableBarSegments,
+  formatRange,
+  getAllDayHours,
   toDayFull,
 } from "@/lib/availability/blocks";
 import { updateAvailabilityAction } from "@/lib/availability/actions";
@@ -19,13 +21,6 @@ import styles from "./page.module.css";
 const CheckIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
     <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
-
-const XIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
 
@@ -55,117 +50,89 @@ function formatClassDays(days) {
   return days.join("/");
 }
 
-// Time picker options (every 30 min from 7am to 7pm)
-function generateTimeOptions() {
-  const options = [];
-  for (let mins = DAY_START; mins <= DAY_END; mins += 30) {
-    options.push({
-      value: minutesToTime24(mins),
-      label: minutesToTime(mins),
-    });
-  }
-  return options;
-}
-
-const TIME_OPTIONS = generateTimeOptions();
-
 export default function AvailabilityClient({
   initialAvailability,
   fittingClasses,
 }) {
-  // Convert legacy blocks to unavailable format if needed
-  const getInitialUnavailable = () => {
-    if (initialAvailability?.unavailable && Object.keys(initialAvailability.unavailable).length > 0) {
-      return initialAvailability.unavailable;
+  // Get initial hours from any format
+  const getInitialHours = () => {
+    if (initialAvailability?.hours && Object.keys(initialAvailability.hours).length > 0) {
+      return initialAvailability.hours;
     }
-    // If we have blocks but no unavailable, treat as no data yet
     return {};
   };
 
-  const [unavailable, setUnavailable] = useState(getInitialUnavailable());
+  const [hours, setHours] = useState(getInitialHours());
   const [maxClasses, setMaxClasses] = useState(initialAvailability?.max_classes_per_week ?? null);
   const [note, setNote] = useState(initialAvailability?.note || "");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
   const [error, setError] = useState(null);
 
-  // Track which day has the editor open
+  // Track which day/range is being edited
   const [editingDay, setEditingDay] = useState(null);
-  const [editStart, setEditStart] = useState("09:00");
-  const [editEnd, setEditEnd] = useState("13:00");
+  const [editingIndex, setEditingIndex] = useState(null); // null = adding new, number = editing existing
+  const [editStart, setEditStart] = useState(DAY_START_TIME);
+  const [editEnd, setEditEnd] = useState(DAY_END_TIME);
+
+  // Copy feature
+  const [copySource, setCopySource] = useState(null);
+  const [copyTargets, setCopyTargets] = useState([]);
+
+  const hasData = Object.keys(hours).length > 0;
+  const updatedAt = initialAvailability?.updated_at;
 
   const hasChanges = useCallback(() => {
     const original = initialAvailability || {};
-    const originalUnavailable = original.unavailable || {};
+    const originalHours = original.hours || {};
     const originalMax = original.max_classes_per_week ?? null;
     const originalNote = original.note || "";
 
-    if (JSON.stringify(unavailable) !== JSON.stringify(originalUnavailable)) return true;
+    if (JSON.stringify(hours) !== JSON.stringify(originalHours)) return true;
     if (maxClasses !== originalMax) return true;
     if (note !== originalNote) return true;
 
     return false;
-  }, [unavailable, maxClasses, note, initialAvailability]);
+  }, [hours, maxClasses, note, initialAvailability]);
 
-  // Add an unavailable range to a day
-  const addUnavailableRange = (day, range) => {
-    setUnavailable((prev) => {
-      const existing = prev[day];
-
-      // If adding all_day, replace everything
-      if (range === "all_day") {
-        return { ...prev, [day]: "all_day" };
-      }
-
-      // If currently all_day, can't add more ranges
-      if (existing === "all_day") {
-        return prev;
-      }
-
-      // Add to existing array or create new
-      const existingRanges = Array.isArray(existing) ? existing : [];
-      return { ...prev, [day]: [...existingRanges, range] };
-    });
-  };
-
-  // Remove an unavailable range from a day
-  const removeUnavailableRange = (day, index) => {
-    setUnavailable((prev) => {
-      const existing = prev[day];
-
-      // If all_day, remove it entirely
-      if (existing === "all_day") {
+  // Toggle day on/off
+  const toggleDay = (day) => {
+    setHours((prev) => {
+      if (prev[day]) {
+        // Turn off - remove the day
         const { [day]: _, ...rest } = prev;
         return rest;
+      } else {
+        // Turn on - set to all day by default
+        return { ...prev, [day]: getAllDayHours() };
       }
-
-      // Remove from array
-      if (Array.isArray(existing)) {
-        const newRanges = existing.filter((_, i) => i !== index);
-        if (newRanges.length === 0) {
-          const { [day]: _, ...rest } = prev;
-          return rest;
-        }
-        return { ...prev, [day]: newRanges };
-      }
-
-      return prev;
     });
   };
 
-  // Handle quick pick selection
-  const handleQuickPick = (day, pickId) => {
-    const pick = QUICK_PICKS[pickId];
-    if (pick.isAllDay) {
-      addUnavailableRange(day, "all_day");
+  // Start editing a range
+  const startEdit = (day, index = null) => {
+    setEditingDay(day);
+    setEditingIndex(index);
+
+    if (index !== null && hours[day]?.[index]) {
+      setEditStart(hours[day][index].start);
+      setEditEnd(hours[day][index].end);
     } else {
-      addUnavailableRange(day, { start: pick.start, end: pick.end });
+      setEditStart(DAY_START_TIME);
+      setEditEnd(DAY_END_TIME);
     }
-    setEditingDay(null);
+    setError(null);
   };
 
-  // Handle custom time range submission
-  const handleAddCustomRange = (day) => {
+  // Apply quick pick
+  const applyQuickPick = (pickId) => {
+    const pick = QUICK_PICKS[pickId];
+    setEditStart(pick.start);
+    setEditEnd(pick.end);
+  };
+
+  // Save the current edit
+  const saveEdit = () => {
     const startMins = timeToMinutes(editStart);
     const endMins = timeToMinutes(editEnd);
 
@@ -174,19 +141,84 @@ export default function AvailabilityClient({
       return;
     }
 
-    addUnavailableRange(day, { start: editStart, end: editEnd });
+    setHours((prev) => {
+      const dayRanges = [...(prev[editingDay] || [])];
+
+      if (editingIndex !== null) {
+        // Update existing
+        dayRanges[editingIndex] = { start: editStart, end: editEnd };
+      } else {
+        // Add new
+        if (dayRanges.length >= 3) {
+          setError("Maximum 3 time ranges per day");
+          return prev;
+        }
+        dayRanges.push({ start: editStart, end: editEnd });
+      }
+
+      return { ...prev, [editingDay]: dayRanges };
+    });
+
     setEditingDay(null);
-    setEditStart("09:00");
-    setEditEnd("13:00");
+    setEditingIndex(null);
     setError(null);
   };
 
+  // Remove a range
+  const removeRange = () => {
+    if (editingIndex === null) {
+      setEditingDay(null);
+      return;
+    }
+
+    setHours((prev) => {
+      const dayRanges = [...(prev[editingDay] || [])];
+      dayRanges.splice(editingIndex, 1);
+
+      if (dayRanges.length === 0) {
+        // Remove the day entirely
+        const { [editingDay]: _, ...rest } = prev;
+        return rest;
+      }
+
+      return { ...prev, [editingDay]: dayRanges };
+    });
+
+    setEditingDay(null);
+    setEditingIndex(null);
+  };
+
+  // Copy hours from one day to others
+  const applyCopy = () => {
+    if (!copySource || copyTargets.length === 0) return;
+
+    const sourceHours = hours[copySource];
+    if (!sourceHours) return;
+
+    setHours((prev) => {
+      const updated = { ...prev };
+      for (const target of copyTargets) {
+        updated[target] = [...sourceHours];
+      }
+      return updated;
+    });
+
+    setCopySource(null);
+    setCopyTargets([]);
+  };
+
+  // Clear all
+  const clearAll = () => {
+    setHours({});
+  };
+
+  // Save to server
   const handleSave = async () => {
     setSaving(true);
     setError(null);
 
     try {
-      const result = await updateAvailabilityAction(unavailable, maxClasses, note);
+      const result = await updateAvailabilityAction(hours, maxClasses, note);
 
       if (result.success) {
         setToast("Availability saved");
@@ -202,220 +234,234 @@ export default function AvailabilityClient({
     }
   };
 
-  const getStatusLabel = (day) => {
-    const status = getDayStatus(unavailable[day]);
-    switch (status) {
-      case "available":
-        return "Available all day";
-      case "partial":
-        return "Partly available";
-      case "unavailable":
-        return "Can&apos;t work";
-      default:
-        return "";
-    }
-  };
-
-  const getStatusClass = (day) => {
-    const status = getDayStatus(unavailable[day]);
-    switch (status) {
-      case "available":
-        return styles.statusOk;
-      case "partial":
-        return styles.statusPart;
-      case "unavailable":
-        return styles.statusNo;
-      default:
-        return "";
-    }
-  };
-
-  const hasData = Object.keys(unavailable).length > 0 ||
-    (initialAvailability?.blocks && Object.keys(initialAvailability.blocks).length > 0);
-  const updatedAt = initialAvailability?.updated_at;
-
   return (
     <div className={styles.page}>
       {/* Header */}
       <div className={styles.header}>
-        <h1>When can&apos;t you teach?</h1>
-        {hasData && updatedAt && (
-          <span className={styles.updatedPill}>
-            <CheckIcon />
-            Updated {formatDate(updatedAt)}
-          </span>
-        )}
+        <h1>When can you teach?</h1>
       </div>
 
       <p className={styles.subtitle}>
-        You&apos;re available any time you don&apos;t list here. Add the times you can&apos;t work each week.
+        Turn on the days you can work and set your hours. Classes run as early as {DAY_START_DISPLAY} and as late as {DAY_END_DISPLAY}.
       </p>
+
+      {hasData && updatedAt ? (
+        <span className={styles.updatedPill}>
+          <CheckIcon />
+          Updated {formatDate(updatedAt)}
+        </span>
+      ) : (
+        <span className={styles.notSetPill}>Not set yet</span>
+      )}
+
+      {!hasData && (
+        <p className={styles.hint}>Turn on each day you can work.</p>
+      )}
 
       {error && <div className={styles.error}>{error}</div>}
 
       {/* Day Cards */}
       <div className={styles.dayCards}>
         {WEEKDAYS.map((day) => {
-          const dayUnavailable = unavailable[day];
-          const status = getDayStatus(dayUnavailable);
+          const dayHours = hours[day];
+          const isOn = getDayStatus(dayHours) === "on";
           const isEditing = editingDay === day;
-          const barSegments = getUnavailableBarSegments(dayUnavailable);
+          const barSegments = getAvailableBarSegments(dayHours);
 
           return (
-            <div key={day} className={styles.dayCard}>
+            <div key={day} className={`${styles.dayCard} ${!isOn ? styles.dayCardOff : ""}`}>
               {/* Day Header */}
               <div className={styles.dayHeader}>
                 <span className={styles.dayName}>{toDayFull(day)}</span>
-                <span className={`${styles.statusPill} ${getStatusClass(day)}`}>
-                  {getStatusLabel(day)}
-                </span>
+                <button
+                  type="button"
+                  className={`${styles.toggle} ${isOn ? styles.toggleOn : ""}`}
+                  onClick={() => toggleDay(day)}
+                  aria-label={`Toggle ${day}`}
+                />
               </div>
 
-              {/* Timeline Bar */}
-              <div className={styles.timeline}>
-                <div className={styles.timelineTrack}>
-                  {barSegments.map((seg, i) => (
-                    <div
-                      key={i}
-                      className={styles.timelineUnavailable}
-                      style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className={styles.timelineTicks}>
-                <span>8am</span>
-                <span>12pm</span>
-                <span>3pm</span>
-                <span>6pm</span>
-              </div>
-
-              {/* Existing unavailable ranges */}
-              {dayUnavailable === "all_day" && (
-                <div className={styles.unavailableBlock}>
-                  <span>Can&apos;t work all day</span>
-                  <button
-                    type="button"
-                    className={styles.removeBtn}
-                    onClick={() => removeUnavailableRange(day, 0)}
-                  >
-                    <XIcon />
-                  </button>
-                </div>
-              )}
-
-              {Array.isArray(dayUnavailable) &&
-                dayUnavailable.map((range, i) => (
-                  <div key={i} className={styles.unavailableBlock}>
-                    <span>
-                      Can&apos;t work {minutesToTime(timeToMinutes(range.start))} to{" "}
-                      {minutesToTime(timeToMinutes(range.end))}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.removeBtn}
-                      onClick={() => removeUnavailableRange(day, i)}
-                    >
-                      <XIcon />
-                    </button>
+              {isOn ? (
+                <>
+                  {/* Timeline Bar */}
+                  <div className={styles.timeline}>
+                    <div className={styles.timelineTrack}>
+                      {barSegments.map((seg, i) => (
+                        <div
+                          key={i}
+                          className={styles.timelineAvailable}
+                          style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
+                        />
+                      ))}
+                    </div>
                   </div>
-                ))}
+                  <div className={styles.timelineTicks}>
+                    <span>6:45a</span>
+                    <span>10a</span>
+                    <span>2p</span>
+                    <span>5:30p</span>
+                  </div>
 
-              {/* Editor */}
-              {isEditing ? (
-                <div className={styles.editor}>
-                  <div className={styles.editorTitle}>Add a time you can&apos;t work</div>
-
-                  {/* Quick picks */}
-                  <div className={styles.presets}>
-                    {Object.entries(QUICK_PICKS).map(([id, pick]) => (
+                  {/* Time ranges */}
+                  {dayHours?.map((range, i) => (
+                    <div key={i} className={styles.rangeBlock}>
+                      <span>{formatRange(range)}</span>
                       <button
-                        key={id}
                         type="button"
-                        className={styles.preset}
-                        onClick={() => handleQuickPick(day, id)}
+                        className={styles.editBtn}
+                        onClick={() => startEdit(day, i)}
                       >
-                        {pick.label}
+                        Edit
                       </button>
-                    ))}
-                  </div>
-
-                  {/* Custom time inputs */}
-                  <div className={styles.timeInputs}>
-                    <div className={styles.timeInput}>
-                      <label>From</label>
-                      <select
-                        value={editStart}
-                        onChange={(e) => setEditStart(e.target.value)}
-                      >
-                        {TIME_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
                     </div>
-                    <div className={styles.timeInput}>
-                      <label>To</label>
-                      <select
-                        value={editEnd}
-                        onChange={(e) => setEditEnd(e.target.value)}
-                      >
-                        {TIME_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
+                  ))}
 
-                  {/* Editor buttons */}
-                  <div className={styles.editorButtons}>
+                  {/* Add another (up to 3) */}
+                  {dayHours && dayHours.length < 3 && !isEditing && (
                     <button
                       type="button"
-                      className={styles.editorBtn}
-                      onClick={() => {
-                        setEditingDay(null);
-                        setError(null);
-                      }}
+                      className={styles.addBtn}
+                      onClick={() => startEdit(day, null)}
                     >
-                      Cancel
+                      <PlusIcon />
+                      Add another time
                     </button>
-                    <button
-                      type="button"
-                      className={`${styles.editorBtn} ${styles.editorBtnPrimary}`}
-                      onClick={() => handleAddCustomRange(day)}
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
+                  )}
+
+                  {/* Inline Editor */}
+                  {isEditing && (
+                    <div className={styles.editor}>
+                      <div className={styles.editorTitle}>I can teach</div>
+
+                      {/* Quick picks */}
+                      <div className={styles.presets}>
+                        {Object.entries(QUICK_PICKS).map(([id, pick]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            className={styles.preset}
+                            onClick={() => applyQuickPick(id)}
+                          >
+                            {pick.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Time inputs */}
+                      <div className={styles.timeInputs}>
+                        <div className={styles.timeInput}>
+                          <label>From</label>
+                          <input
+                            type="time"
+                            step="900"
+                            value={editStart}
+                            onChange={(e) => setEditStart(e.target.value)}
+                          />
+                        </div>
+                        <div className={styles.timeInput}>
+                          <label>To</label>
+                          <input
+                            type="time"
+                            step="900"
+                            value={editEnd}
+                            onChange={(e) => setEditEnd(e.target.value)}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Editor buttons */}
+                      <div className={styles.editorButtons}>
+                        <button
+                          type="button"
+                          className={styles.editorBtn}
+                          onClick={removeRange}
+                        >
+                          Remove
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.editorBtn} ${styles.editorBtnPrimary}`}
+                          onClick={saveEdit}
+                        >
+                          Done
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
               ) : (
-                // Add button
-                status !== "unavailable" && (
-                  <button
-                    type="button"
-                    className={styles.addBtn}
-                    onClick={() => setEditingDay(day)}
-                  >
-                    <PlusIcon />
-                    {dayUnavailable && Array.isArray(dayUnavailable) && dayUnavailable.length > 0
-                      ? "Add another"
-                      : "Add a time I can&apos;t work"}
-                  </button>
-                )
+                <div className={styles.offText}>Not available</div>
               )}
             </div>
           );
         })}
       </div>
 
+      {/* Copy and Clear */}
+      <div className={styles.actionsCard}>
+        <div className={styles.copySection}>
+          <div className={styles.copyLabel}>Copy to other days</div>
+          <div className={styles.copyRow}>
+            <select
+              className={styles.copySelect}
+              value={copySource || ""}
+              onChange={(e) => {
+                setCopySource(e.target.value || null);
+                setCopyTargets([]);
+              }}
+            >
+              <option value="">Select a day</option>
+              {WEEKDAYS.filter((d) => hours[d]).map((d) => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+            </select>
+            {copySource && (
+              <div className={styles.copyTargets}>
+                {WEEKDAYS.filter((d) => d !== copySource).map((d) => (
+                  <label key={d} className={styles.copyTarget}>
+                    <input
+                      type="checkbox"
+                      checked={copyTargets.includes(d)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setCopyTargets([...copyTargets, d]);
+                        } else {
+                          setCopyTargets(copyTargets.filter((t) => t !== d));
+                        }
+                      }}
+                    />
+                    {d}
+                  </label>
+                ))}
+                <button
+                  type="button"
+                  className={styles.copyBtn}
+                  onClick={applyCopy}
+                  disabled={copyTargets.length === 0}
+                >
+                  Copy
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {hasData && (
+          <button
+            type="button"
+            className={styles.clearBtn}
+            onClick={clearAll}
+          >
+            Clear all
+          </button>
+        )}
+      </div>
+
       {/* Settings Card */}
       <div className={styles.settingsCard}>
         <div className={styles.settingRow}>
           <div>
-            <div className={styles.settingLabel}>Max classes per week</div>
+            <div className={styles.settingLabel}>Most classes I want a week</div>
             <div className={styles.settingHint}>Leave blank for no limit</div>
           </div>
           <div className={styles.stepper}>
@@ -443,15 +489,12 @@ export default function AvailabilityClient({
 
         <div className={styles.settingRow}>
           <div style={{ width: "100%" }}>
-            <div className={styles.settingLabel}>Note for admin</div>
-            <div className={styles.settingHint}>
-              Any constraints, preferences, or other info
-            </div>
+            <div className={styles.settingLabel}>Anything we should know?</div>
             <textarea
               className={styles.noteInput}
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, 300))}
-              placeholder="e.g., Can't teach after 4pm on Thursdays..."
+              placeholder="e.g., prefer mornings, available for subs..."
               maxLength={300}
             />
             <div className={`${styles.charCount} ${note.length > 250 ? styles.warn : ""}`}>
@@ -462,10 +505,10 @@ export default function AvailabilityClient({
       </div>
 
       {/* Classes That Fit */}
-      {Object.keys(unavailable).length > 0 && (
+      {hasData && (
         <div className={styles.fittingCard}>
           <div className={styles.fittingHeader}>
-            <h3>Classes that fit your schedule</h3>
+            <h3>Classes that fit your times</h3>
             {fittingClasses.length > 0 && (
               <span className={styles.fittingCount}>{fittingClasses.length}</span>
             )}
@@ -498,13 +541,18 @@ export default function AvailabilityClient({
             </div>
           ) : (
             <div className={styles.emptyFitting}>
-              No current classes match your availability yet.
+              No current classes match your times yet.
               <br />
               Check back as new classes are added.
             </div>
           )}
         </div>
       )}
+
+      {/* Help line */}
+      <p className={styles.helpLine}>
+        Need a specific date off? Use Time Off instead.
+      </p>
 
       {/* Save Bar */}
       {hasChanges() && (

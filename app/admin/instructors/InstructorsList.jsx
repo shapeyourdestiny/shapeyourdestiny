@@ -6,7 +6,7 @@ import Image from "next/image";
 import styles from "./InstructorsList.module.css";
 import AddInstructorModal from "./AddInstructorModal";
 import { formatPhone } from "@/lib/format";
-import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, minutesToTime, timeToMinutes } from "@/lib/availability/blocks";
+import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, minutesToTime, timeToMinutes, formatHoursCompact } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
 
 const AVATAR_COLORS = [
@@ -57,17 +57,41 @@ function getBlockShort(blockId) {
   return mapping[blockId] || blockId;
 }
 
-// Check if availability has any data (supports both formats)
+// Check if availability has any data (supports all formats)
 function hasAvailabilityData(avail) {
   if (!avail) return false;
-  // New format
+  // New "hours you can teach" format
+  if (avail.hours && Object.keys(avail.hours).length > 0) return true;
+  // Legacy unavailable format
   if (avail.unavailable && Object.keys(avail.unavailable).length > 0) return true;
-  // Legacy format
+  // Legacy blocks format
   if (avail.blocks && Object.keys(avail.blocks).length > 0) return true;
   return false;
 }
 
-// Format unavailable times for display
+// Format hours for display (new "hours you CAN teach" model)
+function formatHoursChips(hours) {
+  if (!hours || Object.keys(hours).length === 0) return null;
+
+  const chips = [];
+  for (const day of WEEKDAYS) {
+    const dayHours = hours[day];
+    if (!dayHours || dayHours.length === 0) {
+      chips.push({ day, status: "off", label: "Off" });
+    } else {
+      // Format time ranges
+      const ranges = dayHours.map((r) => {
+        const start = minutesToTime(timeToMinutes(r.start));
+        const end = minutesToTime(timeToMinutes(r.end));
+        return `${start}-${end}`;
+      }).join(", ");
+      chips.push({ day, status: "available", label: ranges });
+    }
+  }
+  return chips;
+}
+
+// Format unavailable times for display (legacy format)
 function formatUnavailableChips(unavailable) {
   if (!unavailable || Object.keys(unavailable).length === 0) return null;
 
@@ -521,11 +545,14 @@ export default function InstructorsList({
               filteredInstructors.map((instructor) => {
                 const avail = availabilityMap[instructor.id];
                 const hasAvailability = hasAvailabilityData(avail);
-                // Use new format if available, otherwise fall back to legacy
-                const hasNewFormat = avail?.unavailable && Object.keys(avail.unavailable).length > 0;
+                // Use hours format if available, otherwise fall back to legacy formats
+                const hasHoursFormat = avail?.hours && Object.keys(avail.hours).length > 0;
+                const hasUnavailableFormat = avail?.unavailable && Object.keys(avail.unavailable).length > 0;
                 const availChips = hasAvailability
-                  ? (hasNewFormat ? formatUnavailableChips(avail.unavailable) : formatAvailabilityChips(avail.blocks))
+                  ? (hasHoursFormat ? formatHoursChips(avail.hours) : hasUnavailableFormat ? formatUnavailableChips(avail.unavailable) : formatAvailabilityChips(avail.blocks))
                   : null;
+                // Get compact summary for new format
+                const hoursCompact = hasHoursFormat ? formatHoursCompact(avail.hours) : null;
                 const currentClasses = assignmentCounts[instructor.id] || 0;
                 const maxClasses = avail?.max_classes_per_week;
                 const stale = hasAvailability && isStale(avail.updated_at);
@@ -569,21 +596,29 @@ export default function InstructorsList({
                     <div className={styles.availabilityCell}>
                       {hasAvailability ? (
                         <>
-                          <div className={styles.availChips}>
-                            {availChips?.slice(0, 3).map((chip) => (
-                              <span
-                                key={chip.day}
-                                className={`${styles.availChip} ${chip.status === "unavailable" ? styles.availChipOff : chip.status === "partial" ? styles.availChipPartial : ""}`}
-                              >
-                                {hasNewFormat
-                                  ? `${chip.day}: ${chip.label}`
-                                  : `${chip.day}: ${chip.blocks}`}
-                              </span>
-                            ))}
-                            {availChips && availChips.length > 3 && (
-                              <span className={styles.availChipMore}>+{availChips.length - 3}</span>
-                            )}
-                          </div>
+                          {hasHoursFormat ? (
+                            // New hours format - show compact summary
+                            <div className={styles.hoursCompact}>
+                              {hoursCompact}
+                            </div>
+                          ) : (
+                            // Legacy formats - show chips
+                            <div className={styles.availChips}>
+                              {availChips?.slice(0, 3).map((chip) => (
+                                <span
+                                  key={chip.day}
+                                  className={`${styles.availChip} ${chip.status === "unavailable" || chip.status === "off" ? styles.availChipOff : chip.status === "partial" ? styles.availChipPartial : ""}`}
+                                >
+                                  {hasUnavailableFormat
+                                    ? `${chip.day}: ${chip.label}`
+                                    : `${chip.day}: ${chip.blocks}`}
+                                </span>
+                              ))}
+                              {availChips && availChips.length > 3 && (
+                                <span className={styles.availChipMore}>+{availChips.length - 3}</span>
+                              )}
+                            </div>
+                          )}
                           <div className={styles.availMeta}>
                             <span className={styles.loadText}>
                               {maxClasses != null
