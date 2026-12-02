@@ -15,7 +15,6 @@ const PROGRAM_LINKS = [
 
 const NAV_LINKS = [
   { href: "/our-team", label: "Our Team", external: false },
-  { href: "/join", label: "Join Our Team", external: false },
   { href: "/contact", label: "Contact", external: false },
 ];
 
