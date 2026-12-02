@@ -5,129 +5,81 @@ import styles from "./ProgramsGrid.module.css";
 export default function ProgramsGrid() {
   return (
     <section className={styles.section}>
-      <div className={styles.container}>
-        <div className={styles.header}>
-          <span className={styles.eyebrow}>OUR PROGRAMS</span>
-          <h2 className={styles.heading}>Everything we do, in one place</h2>
-          <Link href="/contact?interest=school" className={styles.headerBtn}>
-            Talk to us about your school
-          </Link>
+      <div className={styles.wrap}>
+        <div className={styles.top}>
+          <div>
+            <p className={styles.eyebrow}>OUR PROGRAMS</p>
+            <h2 className={styles.heading}>Everything we do, in one place</h2>
+            <p className={styles.sub}>Every program is led by our trained coaches and built on the same idea: healthy bodies and healthy minds grow together.</p>
+          </div>
+          <Link href="/contact?interest=school" className={styles.btnOutline}>Talk to us about your school</Link>
         </div>
 
         <div className={styles.grid}>
-          {/* Youth Wellness - Big card */}
-          <div className={styles.cardBig}>
-            <div className={styles.cardImage}>
+          {/* Big card - Youth Wellness */}
+          <div className={`${styles.card} ${styles.big}`}>
+            <div className={styles.im}>
+              <Image src="/Images/home/yoga_room.webp" alt="Kids on yoga mats in class" fill className={styles.img} />
               <span className={styles.badge}>8-WEEK PROGRAM</span>
-              <Image
-                src="/Images/wellness/indoor-class.webp"
-                alt="Youth wellness class with kids doing yoga"
-                fill
-                className={styles.cardImg}
-              />
             </div>
-            <div className={styles.cardContent}>
+            <div className={styles.bd}>
               <h3 className={styles.cardTitle}>Youth Wellness and Yoga</h3>
-              <p className={styles.cardDesc}>
-                Our signature program combines breathwork, yoga, stress
-                management, fitness, nutrition, and teamwork for grades K-8.
-              </p>
+              <p className={styles.cardDesc}>Hands-on lessons in breathwork, yoga, fitness, nutrition and confidence. Kids learn how moving, eating well and their emotions all connect.</p>
               <div className={styles.facts}>
-                <span className={styles.fact}>Breathwork</span>
-                <span className={styles.fact}>Yoga</span>
-                <span className={styles.fact}>Nutrition</span>
-                <span className={styles.fact}>SEL</span>
+                <span className={styles.fact}>Grades K to 5</span>
+                <span className={styles.fact}>Before or after school</span>
+                <span className={styles.fact}>Parents&apos; Day included</span>
               </div>
-              <Link href="/youth-wellness" className={styles.cardLink}>
-                Learn about Youth Wellness
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 8h10M9 4l4 4-4 4" />
-                </svg>
-              </Link>
+              <Link href="/youth-wellness" className={styles.go}>Learn about the wellness program ›</Link>
             </div>
           </div>
 
-          {/* Right column */}
-          <div className={styles.rightCol}>
+          {/* Side cards */}
+          <div className={styles.side}>
             {/* Intramurals */}
-            <div className={styles.cardSmall}>
-              <div className={styles.cardSmallImage}>
-                <span className={styles.badgeTeal}>SPORTS</span>
-                <Image
-                  src="/Images/intramurals/soccer-group.webp"
-                  alt="Kids playing intramural soccer"
-                  fill
-                  className={styles.cardImg}
-                />
+            <div className={styles.card}>
+              <div className={styles.imSmall}>
+                <Image src="/Images/home/soccer2.webp" alt="Intramural soccer game" fill className={styles.img} />
+                <span className={styles.badge}>SPORTS</span>
               </div>
-              <div className={styles.cardSmallContent}>
-                <h3 className={styles.cardSmallTitle}>Intramural Sports</h3>
-                <p className={styles.cardSmallDesc}>
-                  Fun, inclusive sports leagues for all skill levels.
-                </p>
-                <Link href="/intramural-sports" className={styles.cardLink}>
-                  Learn more
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 8h10M9 4l4 4-4 4" />
-                  </svg>
-                </Link>
+              <div className={styles.bd}>
+                <h3 className={styles.cardTitleSmall}>Intramural Sports</h3>
+                <p className={styles.cardDesc}>Game day for every kid. Soccer and softball at school, no tryouts.</p>
+                <Link href="/intramural-sports" className={styles.go}>See intramurals ›</Link>
               </div>
             </div>
 
             {/* Camp Shape */}
-            <div className={styles.cardSmall}>
-              <div className={styles.cardSmallImage}>
-                <span className={styles.badgeOrange}>SUMMER</span>
-                <Image
-                  src="/Images/wellness/gym-stretch.webp"
-                  alt="Kids stretching at summer camp"
-                  fill
-                  className={styles.cardImg}
-                />
+            <div className={styles.card}>
+              <div className={styles.imSmall}>
+                <Image src="/Images/home/yoga_out.webp" alt="Kids playing outside" fill className={styles.img} style={{ objectPosition: "50% 30%" }} />
+                <span className={styles.badge}>SUMMER</span>
               </div>
-              <div className={styles.cardSmallContent}>
-                <h3 className={styles.cardSmallTitle}>Camp Shape</h3>
-                <p className={styles.cardSmallDesc}>
-                  Summer wellness camp for ages 6-14.
-                </p>
-                <a
-                  href="http://campshape.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={styles.cardLink}
-                >
-                  Visit campshape.org
-                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M9 3L3 9M9 3H5M9 3V7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </a>
+              <div className={styles.bd}>
+                <h3 className={styles.cardTitleSmall}>Camp Shape</h3>
+                <p className={styles.cardDesc}>Summer camp full of movement, games and friendships.</p>
+                <a href="http://campshape.org" target="_blank" rel="noopener noreferrer" className={styles.go}>Visit campshape.org ↗</a>
               </div>
             </div>
           </div>
 
-          {/* Staff Wellness - Wide bottom card */}
-          <div className={styles.cardWide}>
-            <div className={styles.cardWideIcon}>
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          {/* Staff Wellness - navy card */}
+          <div className={`${styles.card} ${styles.navyCard}`}>
+            <div className={styles.art}>
+              <svg width="70" height="70" viewBox="0 0 24 24" fill="none" stroke="#E8C36A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="5" r="2"/>
+                <path d="M4 21l4-7 4 2 4-2 4 7M12 7v9"/>
               </svg>
             </div>
-            <div className={styles.cardWideContent}>
-              <h3 className={styles.cardWideTitle}>Staff Wellness</h3>
-              <p className={styles.cardWideDesc}>
-                Workshops for educators and staff on stress management,
-                mindfulness, and team wellness.
-              </p>
+            <div className={styles.bd}>
+              <h3 className={styles.cardTitleNavy}>Staff Wellness</h3>
+              <p className={styles.cardDescNavy}>Yoga, breathwork, fitness and SEL workshops for educators and school staff.</p>
+              <div className={styles.factsNavy}>
+                <span className={styles.factNavy}>On site</span>
+                <span className={styles.factNavy}>App-based plans</span>
+              </div>
+              <Link href="/corporate-training" className={styles.goNavy}>Corporate training ›</Link>
             </div>
-            <Link href="/corporate-training" className={styles.cardWideCta}>
-              Learn more
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 8h10M9 4l4 4-4 4" />
-              </svg>
-            </Link>
           </div>
         </div>
       </div>

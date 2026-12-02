@@ -2,141 +2,111 @@ import Image from "next/image";
 import Link from "next/link";
 import styles from "./HomeHero.module.css";
 
-const CHIPS = [
-  { icon: "wellness", label: "Wellness and yoga" },
-  { icon: "sports", label: "Intramural sports" },
-  { icon: "camp", label: "Summer camp" },
-  { icon: "staff", label: "Staff wellness" },
-];
-
-function ChipIcon({ type }) {
-  switch (type) {
-    case "wellness":
-      return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z" />
-          <path d="M12 6v6l4 2" />
-        </svg>
-      );
-    case "sports":
-      return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-          <path d="M2 12h20" />
-        </svg>
-      );
-    case "camp":
-      return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="5" r="3" />
-          <path d="M6.5 8a2 2 0 0 0-1.9 1.4L2 18h20l-2.6-8.6A2 2 0 0 0 17.5 8z" />
-        </svg>
-      );
-    case "staff":
-      return (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
-
 export default function HomeHero() {
   return (
     <section className={styles.hero}>
       <div className={styles.bgCircle} aria-hidden="true" />
       <div className={styles.container}>
         <div className={styles.content}>
-          <p className={styles.eyebrow}>
-            YOUTH WELLNESS &middot; SPORTS &middot; CAMP &middot; STAFF WELLNESS
-          </p>
+          <p className={styles.eyebrow}>YOUTH WELLNESS · SPORTS · CAMP · STAFF WELLNESS</p>
           <h1 className={styles.title}>
-            Helping kids and schools{" "}
-            <span className={styles.gold}>move, grow and thrive.</span>
+            Helping kids and schools <span className={styles.gold}>move, grow and thrive.</span>
           </h1>
           <p className={styles.intro}>
-            Shape Your Destiny brings wellness, yoga, sports and summer camp to
-            schools across the Inland Empire, plus wellness for the educators
-            who care for them.
+            Shape Your Destiny brings wellness, yoga, sports and summer camp to schools across the Inland Empire, plus wellness for the educators who care for them.
           </p>
           <div className={styles.ctas}>
-            <Link href="/contact?interest=school" className={styles.ctaPrimary}>
+            <Link href="/contact?interest=school" className={styles.btnOrange}>
               Bring a program to your school
             </Link>
-            <a href="#programs" className={styles.ctaOutlined}>
+            <a href="#programs" className={styles.btnGhost}>
               Explore programs
             </a>
           </div>
           <div className={styles.chips}>
-            {CHIPS.map((chip) => (
-              <span key={chip.label} className={styles.chip}>
-                <ChipIcon type={chip.icon} />
-                {chip.label}
-              </span>
-            ))}
+            <span className={styles.chip}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                <path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>
+              </svg>
+              Wellness and yoga
+            </span>
+            <span className={styles.chip}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 7.5l3.5 2.5-1.3 4h-4.4l-1.3-4z"/>
+              </svg>
+              Intramural sports
+            </span>
+            <span className={styles.chip}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 20l9-15 9 15zM9.5 20l2.5-4 2.5 4"/>
+              </svg>
+              Summer camp
+            </span>
+            <span className={styles.chip}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="9" cy="8" r="3"/>
+                <path d="M3 20c.8-3.4 3.2-5 6-5s5.2 1.6 6 5M16 11h5M18.5 8.5v5"/>
+              </svg>
+              Staff wellness
+            </span>
           </div>
         </div>
 
-        <div className={styles.photos}>
-          {/* Decorative curved shape */}
-          <div className={styles.curvedBg} />
-
-          {/* Whole child tag with heart */}
-          <div className={styles.wholeChildTag}>
-            <span className={styles.heartIcon}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--orange)" stroke="none">
-                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        <div className={styles.collage}>
+          {/* Tag with heart icon */}
+          <div className={styles.tag}>
+            <span className={styles.tagIcon}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2621A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>
               </svg>
             </span>
             Whole child approach
           </div>
 
-          {/* Top right - main photo (white border) */}
-          <div className={styles.photoMain}>
-            <Image
-              src="/Images/hero-kids.webp"
-              alt="Kids doing partner yoga poses"
-              width={340}
-              height={280}
-              className={styles.photoImg}
-              priority
-            />
+          {/* Main circle - top right */}
+          <div className={styles.circle1}>
+            <div className={styles.circleRing1} />
+            <div className={styles.circleInner1}>
+              <Image
+                src="/Images/home/yoga_team.webp"
+                alt="Kids doing a partner yoga pose"
+                width={320}
+                height={320}
+                className={styles.circleImg}
+                priority
+              />
+            </div>
           </div>
 
-          {/* Middle left - soccer (orange border) */}
-          <div className={styles.photoSecondary}>
-            <Image
-              src="/Images/intramurals/soccer-group.webp"
-              alt="Kids playing intramural soccer"
-              width={280}
-              height={200}
-              className={styles.photoImg}
-            />
+          {/* Secondary circle - middle left */}
+          <div className={styles.circle2}>
+            <div className={styles.circleRing2} />
+            <div className={styles.circleInner2}>
+              <Image
+                src="/Images/home/soccer.webp"
+                alt="Kids playing intramural soccer"
+                width={200}
+                height={200}
+                className={styles.circleImg}
+              />
+            </div>
           </div>
 
-          {/* Bottom right - outdoor class (teal border) */}
-          <div className={styles.photoTertiary}>
-            <Image
-              src="/Images/wellness/indoor-class.webp"
-              alt="Kids in outdoor wellness class"
-              width={220}
-              height={160}
-              className={styles.photoImg}
-            />
+          {/* Third circle - bottom right */}
+          <div className={styles.circle3}>
+            <div className={styles.circleRing3} />
+            <div className={styles.circleInner3}>
+              <Image
+                src="/Images/home/yoga_out.webp"
+                alt="Kids doing yoga outdoors"
+                width={160}
+                height={160}
+                className={styles.circleImg}
+              />
+            </div>
           </div>
         </div>
-      </div>
-
-      <div className={styles.wave}>
-        <svg viewBox="0 0 1440 100" preserveAspectRatio="none">
-          <path fill="var(--paper)" d="M0,60 C360,100 720,20 1080,60 C1260,80 1360,70 1440,55 L1440,100 L0,100 Z" />
-        </svg>
       </div>
     </section>
   );

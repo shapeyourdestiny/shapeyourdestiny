@@ -102,6 +102,18 @@
   background: var(--tint);
 }
 
+.signIn {
+  display: none;
+  color: #B9C2DC;
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.signIn:hover {
+  color: #fff;
+}
+@media (min-width: 1020px) { .signIn { display: inline-flex; } }
+
 .navCta { display: none; }
 @media (min-width: 1020px) { .navCta { display: inline-flex; padding: 11px 22px; font-size: 14.5px; } }
 

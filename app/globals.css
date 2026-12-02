@@ -1,29 +1,35 @@
 :root {
-  --navy: #1F3F91;
+  /* Core brand colors (from mockup) */
+  --navy: #1F3168;
+  --deep: #14235A;
+  --teal: #2F8C9E;
+  --tealL: #DDF0F3;
+  --orange: #F29A4A;
+  --orangeL: #FDEBD9;
+  --gold: #E8C36A;
+  --cream: #FFF8EE;
+  --ink: #18213F;
+  --soft: #56607F;
+  --line: #E6EBF4;
+  /* Legacy support */
   --navy-deep: #142C6B;
   --navy-mid: #2B4FA3;
-  --orange: #F2A65E;
   --orange-dark: #E08A3C;
-  --teal: #3E8FA0;
   --teal-dark: #2C6E7D;
   --green: #6FCB55;
   --red: #E0594C;
   --paper: #FFFFFF;
   --tint: #EAF1FC;
   --tint-deep: #DCE8FB;
-  --ink: #16193B;
   --ink-soft: #4A5170;
   --on-navy: #FFFFFF;
   --on-navy-soft: #C4D0EE;
   --shadow: 0 14px 34px rgba(20, 44, 107, 0.14);
   --font-display: var(--font-baloo), 'Baloo 2', sans-serif;
   --font-body: var(--font-nunito), 'Nunito', sans-serif;
-  /* New homepage colors */
-  --deep: #14235A;
-  --gold: #E8C36A;
-  --cream: #FFF8EE;
-  --teal-light: #DDF0F3;
-  --orange-light: #FDEBD9;
+  /* Alias for compatibility */
+  --teal-light: var(--tealL);
+  --orange-light: var(--orangeL);
 }
 
 * { box-sizing: border-box; }

@@ -128,6 +128,10 @@ export default function Header() {
           ))}
         </div>
 
+        <Link href="/instructor-login" className={styles.signIn}>
+          Instructor Sign In
+        </Link>
+
         <Link
           className={`btn btnPrimary ${styles.navCta}`}
           href="/contact?interest=school"

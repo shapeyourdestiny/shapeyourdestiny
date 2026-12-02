@@ -4,42 +4,38 @@ const STEPS = [
   {
     num: 1,
     title: "Tell us what you need",
-    description:
-      "Share your goals, grade levels, and schedule. We'll work with you to find the right fit.",
+    desc: "Pick a program, days and times that work for your campus.",
   },
   {
     num: 2,
     title: "We plan and staff it",
-    description:
-      "Our team handles curriculum planning, instructor scheduling, and all the logistics.",
+    desc: "We build the schedule and assign trained coaches.",
   },
   {
     num: 3,
     title: "Our coaches show up",
-    description:
-      "Trained, background-checked instructors arrive ready to lead engaging sessions.",
+    desc: "Every class runs with our curriculum and equipment.",
   },
   {
     num: 4,
     title: "You see the results",
-    description:
-      "Track progress with regular check-ins, surveys, and program reports.",
+    desc: "We check in with your staff and share their feedback.",
   },
 ];
 
 export default function ForSchoolsSteps() {
   return (
     <section className={styles.section}>
-      <div className={styles.container}>
-        <span className={styles.eyebrow}>FOR SCHOOLS</span>
+      <div className={styles.wrap}>
+        <p className={styles.eyebrow}>FOR SCHOOLS</p>
         <h2 className={styles.heading}>Easy for your school, from day one</h2>
-
+        <p className={styles.sub}>We handle the planning, staffing and scheduling, so your team doesn&apos;t have to.</p>
         <div className={styles.steps}>
           {STEPS.map((step) => (
             <div key={step.num} className={styles.step}>
-              <div className={styles.stepNum}>{step.num}</div>
+              <span className={styles.num}>{step.num}</span>
               <h3 className={styles.stepTitle}>{step.title}</h3>
-              <p className={styles.stepDesc}>{step.description}</p>
+              <p className={styles.stepDesc}>{step.desc}</p>
             </div>
           ))}
         </div>
