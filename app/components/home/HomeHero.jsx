@@ -84,34 +84,40 @@ export default function HomeHero() {
         </div>
 
         <div className={styles.photos}>
-          <div className={styles.photoMain}>
-            <Image
-              src="/Images/wellness/partner-pose.webp"
-              alt="Kids doing partner yoga poses"
-              width={400}
-              height={500}
-              className={styles.photoImg}
-              priority
-            />
+          {/* Main large circle */}
+          <div className={styles.circleMain}>
+            <div className={styles.circleRing} />
+            <div className={styles.circleInner}>
+              <Image
+                src="/Images/wellness/outdoor-class.webp"
+                alt="Outdoor yoga class with children"
+                width={320}
+                height={320}
+                className={styles.circleImg}
+                priority
+              />
+            </div>
           </div>
-          <div className={styles.photoSecondary}>
-            <Image
-              src="/Images/wellness/outdoor-class.webp"
-              alt="Outdoor yoga class with children"
-              width={200}
-              height={260}
-              className={styles.photoImg}
-            />
+
+          {/* Secondary circle */}
+          <div className={styles.circleSecondary}>
+            <div className={styles.circleRingTeal} />
+            <div className={styles.circleInnerSmall}>
+              <Image
+                src="/Images/hero-kids.webp"
+                alt="Kids in wellness program"
+                width={140}
+                height={140}
+                className={styles.circleImg}
+              />
+            </div>
           </div>
-          <div className={styles.photoTertiary}>
-            <Image
-              src="/Images/hero-kids.webp"
-              alt="Kids in wellness program"
-              width={180}
-              height={140}
-              className={styles.photoImg}
-            />
-          </div>
+
+          {/* Decorative circles */}
+          <div className={styles.decoCircleOrange} />
+          <div className={styles.decoCircleTeal} />
+          <div className={styles.decoCircleNavy} />
+
           <span className={styles.wholeChildTag}>Whole child approach</span>
         </div>
       </div>
