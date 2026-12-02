@@ -745,6 +745,352 @@
   color: var(--orange-dark);
 }
 
+/* Availability Jump Link */
+.availabilityJumpLink {
+  margin-left: auto;
+  padding: 8px 14px;
+  background: var(--tint);
+  border-radius: 999px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.availabilityJumpLink:hover {
+  background: var(--tint-deep);
+  color: var(--navy);
+}
+
+/* Availability Legend */
+.availLegend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.availLegendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.availLegendDot {
+  width: 12px;
+  height: 12px;
+  background: var(--tint);
+  border-radius: 3px;
+}
+
+.availLegendDotFilled {
+  background: var(--navy);
+}
+
+.availLegendHint {
+  opacity: 0.7;
+}
+
+/* Large Availability Grid */
+.availabilityGridLarge {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.availabilityDayLarge {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.availabilityDayNameLarge {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+  min-width: 40px;
+}
+
+.availabilityBlocksLarge {
+  display: flex;
+  gap: 8px;
+}
+
+/* Block Display (read-only) */
+.availBlockDisplay {
+  width: 36px;
+  height: 32px;
+  background: var(--tint);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.availBlockDisplayFilled {
+  background: var(--navy);
+  color: #fff;
+}
+
+/* Block Button (edit mode) */
+.availBlockBtn {
+  width: 36px;
+  height: 32px;
+  background: var(--tint);
+  border: 2px solid transparent;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.availBlockBtn:hover {
+  border-color: var(--navy);
+}
+
+.availBlockBtnSelected {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+/* Edit Fields */
+.availEditFields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.availEditLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.availEditInput {
+  width: 80px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.availEditInput:focus {
+  outline: none;
+  border-color: var(--navy);
+}
+
+.availEditTextarea {
+  width: 100%;
+  padding: 8px 12px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.availEditTextarea:focus {
+  outline: none;
+  border-color: var(--navy);
+}
+
+.availEditActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* Load Row */
+.availLoadRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--tint);
+}
+
+.availLoadValue {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Note Display */
+.availNoteDisplay {
+  padding: 8px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--tint);
+}
+
+.availNoteLabel {
+  color: var(--ink-soft);
+  margin-right: 6px;
+}
+
+/* Current Classes */
+.availCurrentClasses {
+  margin-top: 16px;
+}
+
+.availCurrentClasses h4 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin: 0 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.availClassRow {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--tint);
+}
+
+.availClassRow:last-child {
+  border-bottom: none;
+}
+
+.availClassSchool {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  color: var(--ink);
+  flex: 1;
+}
+
+.availClassDays {
+  color: var(--ink-soft);
+}
+
+.availClassTime {
+  color: var(--ink-soft);
+}
+
+/* History */
+.availHistory {
+  margin-top: 16px;
+}
+
+.availHistory h4 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  margin: 0 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.availHistoryRow {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 11px;
+  border-bottom: 1px solid var(--tint);
+}
+
+.availHistoryRow:last-child {
+  border-bottom: none;
+}
+
+.availHistoryDate {
+  color: var(--ink-soft);
+  min-width: 50px;
+}
+
+.availHistoryText {
+  color: var(--ink);
+}
+
+.availShowAllBtn {
+  background: none;
+  border: none;
+  padding: 6px 0;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--navy);
+  cursor: pointer;
+}
+
+.availShowAllBtn:hover {
+  text-decoration: underline;
+}
+
+/* Remind Button */
+.remindBtn {
+  display: inline-flex;
+  padding: 8px 14px;
+  background: var(--tint);
+  border: none;
+  border-radius: 8px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  margin-top: 12px;
+  transition: all 0.15s ease;
+}
+
+.remindBtn:hover:not(:disabled) {
+  background: var(--tint-deep);
+  color: var(--navy);
+}
+
+.remindBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Empty State Actions */
+.availEmptyActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.addForThemBtn {
+  display: inline-flex;
+  padding: 8px 14px;
+  background: var(--navy);
+  border: none;
+  border-radius: 8px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.addForThemBtn:hover {
+  background: var(--navy-deep);
+}
+
 /* Session rows */
 .sessionRow {
   display: flex;

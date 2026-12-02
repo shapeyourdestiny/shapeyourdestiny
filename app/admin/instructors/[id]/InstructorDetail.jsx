@@ -16,7 +16,11 @@ import {
 import NotesHistory from "./NotesHistory";
 import AttendanceTab from "./AttendanceTab";
 import { formatPhone } from "@/lib/format";
-import { TIME_BLOCKS, WEEKDAYS } from "@/lib/availability/blocks";
+import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS } from "@/lib/availability/blocks";
+import {
+  adminUpdateAvailabilityAction,
+  sendAvailabilityReminderAction,
+} from "@/lib/availability/actions";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -81,7 +85,7 @@ const CALENDAR_APPS = {
   other: "other app",
 };
 
-export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null }) {
+export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [] }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -104,6 +108,15 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   const [editingPay, setEditingPay] = useState(false);
   const [payRateInput, setPayRateInput] = useState(initialPayRate?.toString() || "");
   const [savingPay, setSavingPay] = useState(false);
+
+  // Availability state
+  const [editingAvailability, setEditingAvailability] = useState(false);
+  const [availBlocks, setAvailBlocks] = useState(availability?.blocks || {});
+  const [availMaxClasses, setAvailMaxClasses] = useState(availability?.max_classes_per_week ?? "");
+  const [availNote, setAvailNote] = useState(availability?.note || "");
+  const [savingAvailability, setSavingAvailability] = useState(false);
+  const [sendingReminder, setSendingReminder] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   // Tab state from URL
   const currentTab = searchParams.get("tab") || "details";
@@ -398,6 +411,12 @@ export default function InstructorDetail({ instructor, districts = [], notesData
             Reviews ({sessionReviews.length})
           </button>
         )}
+        <a
+          href="#availability"
+          className={styles.availabilityJumpLink}
+        >
+          Availability
+        </a>
         <div className={styles.lockPill}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
@@ -569,54 +588,307 @@ export default function InstructorDetail({ instructor, districts = [], notesData
             </div>
 
             {/* Availability Section */}
-            <div className={styles.sectionCard}>
+            <div id="availability" className={styles.sectionCard}>
               <div className={styles.sectionHeader}>
                 <h3>Availability</h3>
+                {availability && Object.keys(availability.blocks || {}).length > 0 && !editingAvailability && (
+                  <button
+                    type="button"
+                    className={styles.editLink}
+                    onClick={() => setEditingAvailability(true)}
+                  >
+                    Edit
+                  </button>
+                )}
               </div>
-              {availability && Object.keys(availability.blocks || {}).length > 0 ? (
+
+              {/* Legend */}
+              <div className={styles.availLegend}>
+                {TIME_BLOCK_IDS.map((blockId) => (
+                  <div key={blockId} className={styles.availLegendItem}>
+                    <div className={`${styles.availLegendDot} ${styles.availLegendDotFilled}`} />
+                    <span>{TIME_BLOCKS[blockId].label}</span>
+                    <span className={styles.availLegendHint}>{TIME_BLOCKS[blockId].hint}</span>
+                  </div>
+                ))}
+              </div>
+
+              {editingAvailability ? (
                 <>
-                  <div className={styles.availabilityGrid}>
+                  {/* Edit Mode */}
+                  <div className={styles.availabilityGridLarge}>
+                    {WEEKDAYS.map((day) => {
+                      const dayBlocks = availBlocks[day] || [];
+                      return (
+                        <div key={day} className={styles.availabilityDayLarge}>
+                          <span className={styles.availabilityDayNameLarge}>{day}</span>
+                          <div className={styles.availabilityBlocksLarge}>
+                            {TIME_BLOCK_IDS.map((blockId) => {
+                              const isSelected = dayBlocks.includes(blockId);
+                              return (
+                                <button
+                                  key={blockId}
+                                  type="button"
+                                  className={`${styles.availBlockBtn} ${isSelected ? styles.availBlockBtnSelected : ""}`}
+                                  onClick={() => {
+                                    setAvailBlocks((prev) => {
+                                      const prevDayBlocks = prev[day] || [];
+                                      const newDayBlocks = isSelected
+                                        ? prevDayBlocks.filter((b) => b !== blockId)
+                                        : [...prevDayBlocks, blockId];
+                                      return { ...prev, [day]: newDayBlocks };
+                                    });
+                                  }}
+                                >
+                                  {TIME_BLOCKS[blockId].label.charAt(0)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className={styles.availEditFields}>
+                    <label className={styles.availEditLabel}>
+                      Max classes per week
+                      <input
+                        type="number"
+                        className={styles.availEditInput}
+                        min="0"
+                        max="20"
+                        value={availMaxClasses}
+                        onChange={(e) => setAvailMaxClasses(e.target.value)}
+                      />
+                    </label>
+                    <label className={styles.availEditLabel}>
+                      Note
+                      <textarea
+                        className={styles.availEditTextarea}
+                        maxLength={300}
+                        rows={2}
+                        value={availNote}
+                        onChange={(e) => setAvailNote(e.target.value)}
+                        placeholder="Any scheduling notes..."
+                      />
+                    </label>
+                  </div>
+                  <div className={styles.availEditActions}>
+                    <button
+                      type="button"
+                      className={styles.payCancelBtn}
+                      onClick={() => {
+                        setEditingAvailability(false);
+                        setAvailBlocks(availability?.blocks || {});
+                        setAvailMaxClasses(availability?.max_classes_per_week ?? "");
+                        setAvailNote(availability?.note || "");
+                      }}
+                      disabled={savingAvailability}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.paySaveBtn}
+                      onClick={async () => {
+                        setSavingAvailability(true);
+                        const result = await adminUpdateAvailabilityAction(
+                          instructor.id,
+                          availBlocks,
+                          availMaxClasses === "" ? null : Number(availMaxClasses),
+                          availNote || null
+                        );
+                        setSavingAvailability(false);
+                        if (result.error) {
+                          alert(result.error);
+                        } else {
+                          setEditingAvailability(false);
+                          router.refresh();
+                        }
+                      }}
+                      disabled={savingAvailability}
+                    >
+                      {savingAvailability ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                </>
+              ) : availability && Object.keys(availability.blocks || {}).length > 0 ? (
+                <>
+                  {/* Display Mode */}
+                  <div className={styles.availabilityGridLarge}>
                     {WEEKDAYS.map((day) => {
                       const dayBlocks = availability.blocks[day] || [];
                       return (
-                        <div key={day} className={styles.availabilityDay}>
-                          <span className={styles.availabilityDayName}>{day}</span>
-                          <div className={styles.availabilityBlocks}>
-                            {Object.keys(TIME_BLOCKS).map((blockId) => (
+                        <div key={day} className={styles.availabilityDayLarge}>
+                          <span className={styles.availabilityDayNameLarge}>{day}</span>
+                          <div className={styles.availabilityBlocksLarge}>
+                            {TIME_BLOCK_IDS.map((blockId) => (
                               <div
                                 key={blockId}
-                                className={`${styles.availabilityBlock} ${
-                                  dayBlocks.includes(blockId) ? styles.availabilityBlockFilled : ""
+                                className={`${styles.availBlockDisplay} ${
+                                  dayBlocks.includes(blockId) ? styles.availBlockDisplayFilled : ""
                                 }`}
                                 title={TIME_BLOCKS[blockId].label}
-                              />
+                              >
+                                {TIME_BLOCKS[blockId].label.charAt(0)}
+                              </div>
                             ))}
                           </div>
                         </div>
                       );
                     })}
                   </div>
-                  {availability.max_classes_per_week != null && (
-                    <div className={styles.detailRow}>
-                      <span>Max classes/week</span>
-                      <span>{availability.max_classes_per_week}</span>
-                    </div>
-                  )}
+
+                  {/* Load */}
+                  <div className={styles.availLoadRow}>
+                    <span>Classes per week:</span>
+                    <span className={styles.availLoadValue}>
+                      {currentClasses.length}
+                      {availability.max_classes_per_week != null && ` of ${availability.max_classes_per_week}`}
+                    </span>
+                  </div>
+
+                  {/* Note */}
                   {availability.note && (
-                    <div className={styles.detailRow}>
-                      <span>Note</span>
+                    <div className={styles.availNoteDisplay}>
+                      <span className={styles.availNoteLabel}>Note:</span>
                       <span>{availability.note}</span>
                     </div>
                   )}
+
+                  {/* Current Classes */}
+                  {currentClasses.length > 0 && (
+                    <div className={styles.availCurrentClasses}>
+                      <h4>Current classes</h4>
+                      {currentClasses.map((cls, idx) => (
+                        <div key={idx} className={styles.availClassRow}>
+                          <span className={styles.availClassSchool}>{cls.schoolName}</span>
+                          <span className={styles.availClassDays}>{cls.days?.join(", ")}</span>
+                          <span className={styles.availClassTime}>
+                            {cls.dayTimes
+                              ? Object.entries(cls.dayTimes).map(([d, t]) => `${d}: ${t}`).join(", ")
+                              : cls.time}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* History */}
+                  {availabilityHistory.length > 0 && (
+                    <div className={styles.availHistory}>
+                      <h4>Recent changes</h4>
+                      {(showAllHistory ? availabilityHistory : availabilityHistory.slice(0, 5)).map((entry) => {
+                        const date = new Date(entry.changed_at);
+                        const dateStr = `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getMonth()]} ${date.getDate()}`;
+                        const changes = [];
+
+                        // Compare blocks
+                        const beforeBlocks = entry.before?.blocks || {};
+                        const afterBlocks = entry.after?.blocks || {};
+                        for (const day of WEEKDAYS) {
+                          const beforeDay = beforeBlocks[day] || [];
+                          const afterDay = afterBlocks[day] || [];
+                          const added = afterDay.filter((b) => !beforeDay.includes(b));
+                          const removed = beforeDay.filter((b) => !afterDay.includes(b));
+                          if (added.length > 0) {
+                            changes.push(`${day} ${added.map((b) => TIME_BLOCKS[b]?.label || b).join(", ")} added`);
+                          }
+                          if (removed.length > 0) {
+                            changes.push(`${day} ${removed.map((b) => TIME_BLOCKS[b]?.label || b).join(", ")} removed`);
+                          }
+                        }
+
+                        // Compare max classes
+                        if (entry.before?.max_classes_per_week !== entry.after?.max_classes_per_week) {
+                          if (entry.before?.max_classes_per_week != null && entry.after?.max_classes_per_week != null) {
+                            changes.push(`max ${entry.before.max_classes_per_week} -> ${entry.after.max_classes_per_week}`);
+                          } else if (entry.after?.max_classes_per_week != null) {
+                            changes.push(`max set to ${entry.after.max_classes_per_week}`);
+                          }
+                        }
+
+                        const changeText = changes.length > 0 ? changes.join(", ") : "Updated";
+                        const byAdmin = entry.changed_by ? ` by ${entry.changedByProfile?.full_name || "admin"}` : "";
+
+                        return (
+                          <div key={entry.id} className={styles.availHistoryRow}>
+                            <span className={styles.availHistoryDate}>{dateStr}</span>
+                            <span className={styles.availHistoryText}>{changeText}{byAdmin}</span>
+                          </div>
+                        );
+                      })}
+                      {availabilityHistory.length > 5 && !showAllHistory && (
+                        <button
+                          type="button"
+                          className={styles.availShowAllBtn}
+                          onClick={() => setShowAllHistory(true)}
+                        >
+                          Show all
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Updated timestamp */}
                   <p className={`${styles.availabilityUpdated} ${isStale(availability.updated_at) ? styles.stale : ""}`}>
                     Last updated: {availability.updated_at
                       ? formatDate(availability.updated_at)
-                      : "—"}
+                      : "-"}
                     {isStale(availability.updated_at) && " (stale)"}
                   </p>
+
+                  {/* Remind button when stale */}
+                  {isStale(availability.updated_at) && (
+                    <button
+                      type="button"
+                      className={styles.remindBtn}
+                      onClick={async () => {
+                        setSendingReminder(true);
+                        const result = await sendAvailabilityReminderAction(instructor.id);
+                        setSendingReminder(false);
+                        if (result.error) {
+                          alert(result.error);
+                        } else {
+                          alert("Reminder sent!");
+                        }
+                      }}
+                      disabled={sendingReminder}
+                    >
+                      {sendingReminder ? "Sending..." : "Send reminder"}
+                    </button>
+                  )}
                 </>
               ) : (
-                <p className={styles.emptyNote}>No availability set yet</p>
+                <>
+                  <p className={styles.emptyNote}>No availability set yet.</p>
+                  <div className={styles.availEmptyActions}>
+                    <button
+                      type="button"
+                      className={styles.remindBtn}
+                      onClick={async () => {
+                        setSendingReminder(true);
+                        const result = await sendAvailabilityReminderAction(instructor.id);
+                        setSendingReminder(false);
+                        if (result.error) {
+                          alert(result.error);
+                        } else {
+                          alert("Reminder sent!");
+                        }
+                      }}
+                      disabled={sendingReminder}
+                    >
+                      {sendingReminder ? "Sending..." : "Remind"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.addForThemBtn}
+                      onClick={() => setEditingAvailability(true)}
+                    >
+                      Add for them
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>

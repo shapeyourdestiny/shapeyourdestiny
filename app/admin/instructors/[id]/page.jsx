@@ -6,7 +6,7 @@ import { getInstructorFile } from "@/lib/instructor-notes/queries";
 import { getAttendance } from "@/lib/instructors/attendance";
 import { getClassNotesForInstructor } from "@/lib/instructor/class-notes";
 import { getSessionReviewsForInstructor } from "@/lib/instructor/session-reviews";
-import { getAvailability } from "@/lib/availability/queries";
+import { getAvailability, getAvailabilityHistory } from "@/lib/availability/queries";
 import InstructorDetail from "./InstructorDetail";
 
 export const dynamic = "force-dynamic";
@@ -140,6 +140,53 @@ export default async function InstructorDetailPage({ params }) {
     // Table may not exist yet
   }
 
+  // Fetch availability history
+  let availabilityHistory = [];
+  try {
+    availabilityHistory = await getAvailabilityHistory(id, 5);
+  } catch (err) {
+    console.error("Error fetching availability history:", err);
+    // Table may not exist yet
+  }
+
+  // Fetch current class assignments
+  let currentClasses = [];
+  try {
+    const { data: assignments } = await supabase
+      .from("class_assignments")
+      .select(`
+        id,
+        slot_type,
+        classes:class_id (
+          id,
+          days,
+          time,
+          end_time,
+          day_times,
+          program,
+          schools:school_id (
+            id,
+            name
+          )
+        )
+      `)
+      .eq("profile_id", id);
+    currentClasses = (assignments || [])
+      .filter((a) => a.classes)
+      .map((a) => ({
+        id: a.classes.id,
+        days: a.classes.days,
+        time: a.classes.time,
+        endTime: a.classes.end_time,
+        dayTimes: a.classes.day_times,
+        program: a.classes.program,
+        schoolName: a.classes.schools?.name,
+        slotType: a.slot_type,
+      }));
+  } catch (err) {
+    console.error("Error fetching current classes:", err);
+  }
+
   return (
     <Suspense fallback={null}>
       <InstructorDetail
@@ -152,6 +199,8 @@ export default async function InstructorDetailPage({ params }) {
         classNotes={classNotes}
         sessionReviews={sessionReviews}
         availability={availability}
+        availabilityHistory={availabilityHistory}
+        currentClasses={currentClasses}
       />
     </Suspense>
   );
