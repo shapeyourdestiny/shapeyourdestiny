@@ -44,15 +44,8 @@ function formatDate(dateStr) {
   return `${months[d.getMonth()]} ${d.getDate()}`;
 }
 
-function formatClassDays(days) {
-  if (!days || days.length === 0) return "";
-  if (days.length === 1) return days[0];
-  return days.join("/");
-}
-
 export default function AvailabilityClient({
   initialAvailability,
-  fittingClasses,
 }) {
   // Get initial hours from any format
   const getInitialHours = () => {
@@ -503,56 +496,6 @@ export default function AvailabilityClient({
           </div>
         </div>
       </div>
-
-      {/* Classes That Fit */}
-      {hasData && (
-        <div className={styles.fittingCard}>
-          <div className={styles.fittingHeader}>
-            <h3>Classes that fit your times</h3>
-            {fittingClasses.length > 0 && (
-              <span className={styles.fittingCount}>{fittingClasses.length}</span>
-            )}
-          </div>
-
-          {fittingClasses.length > 0 ? (
-            <div className={styles.fittingList}>
-              {fittingClasses.slice(0, 5).map((cls) => (
-                <div key={cls.id} className={styles.fittingItem}>
-                  <div>
-                    <div className={styles.fittingSchool}>{cls.schoolName}</div>
-                    <div className={styles.fittingTime}>
-                      {formatClassDays(cls.days)} {cls.time}
-                    </div>
-                  </div>
-                  <span
-                    className={`${styles.fitPill} ${
-                      cls.fitStatus === "fits" ? styles.fits : styles.partial
-                    }`}
-                  >
-                    {cls.fitStatus === "fits" ? "Fits" : cls.fitDays.join(", ")}
-                  </span>
-                </div>
-              ))}
-              {fittingClasses.length > 5 && (
-                <div className={styles.emptyFitting}>
-                  +{fittingClasses.length - 5} more classes
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className={styles.emptyFitting}>
-              No current classes match your times yet.
-              <br />
-              Check back as new classes are added.
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Help line */}
-      <p className={styles.helpLine}>
-        Need a specific date off? Use Time Off instead.
-      </p>
 
       {/* Save Bar */}
       {hasChanges() && (
