@@ -25,7 +25,7 @@ const STEPS = [
 
 export default function ForSchoolsSteps() {
   return (
-    <section className={styles.section}>
+    <section id="for-schools" className={styles.section}>
       <div className={styles.wrap}>
         <p className={styles.eyebrow}>FOR SCHOOLS</p>
         <h2 className={styles.heading}>Easy for your school, from day one</h2>
