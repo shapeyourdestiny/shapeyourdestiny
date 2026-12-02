@@ -3,10 +3,10 @@ import Link from "next/link";
 import styles from "./HomeHero.module.css";
 
 const CHIPS = [
-  { icon: "wellness", label: "Wellness" },
-  { icon: "sports", label: "Sports" },
-  { icon: "camp", label: "Camp" },
-  { icon: "staff", label: "Staff" },
+  { icon: "wellness", label: "Wellness and yoga" },
+  { icon: "sports", label: "Intramural sports" },
+  { icon: "camp", label: "Summer camp" },
+  { icon: "staff", label: "Staff wellness" },
 ];
 
 function ChipIcon({ type }) {
@@ -61,9 +61,9 @@ export default function HomeHero() {
             <span className={styles.gold}>move, grow and thrive.</span>
           </h1>
           <p className={styles.intro}>
-            From yoga and mindfulness to intramural sports and educator
-            training, we bring holistic wellness programs to schools across the
-            Inland Empire.
+            Shape Your Destiny brings wellness, yoga, sports and summer camp to
+            schools across the Inland Empire, plus wellness for the educators
+            who care for them.
           </p>
           <div className={styles.ctas}>
             <Link href="/contact?interest=school" className={styles.ctaPrimary}>
@@ -84,41 +84,52 @@ export default function HomeHero() {
         </div>
 
         <div className={styles.photos}>
-          {/* Main large circle - wellness */}
-          <div className={styles.circleMain}>
-            <div className={styles.circleRing} />
-            <div className={styles.circleInner}>
-              <Image
-                src="/Images/hero-kids.webp"
-                alt="Kids in wellness program"
-                width={400}
-                height={400}
-                className={styles.circleImg}
-                priority
-              />
-            </div>
+          {/* Decorative curved shape */}
+          <div className={styles.curvedBg} />
+
+          {/* Whole child tag with heart */}
+          <div className={styles.wholeChildTag}>
+            <span className={styles.heartIcon}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="var(--orange)" stroke="none">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+            </span>
+            Whole child approach
           </div>
 
-          {/* Secondary circle - soccer (overlapping) */}
-          <div className={styles.circleSecondary}>
-            <div className={styles.circleRingTeal} />
-            <div className={styles.circleInnerSmall}>
-              <Image
-                src="/Images/intramurals/soccer-group.webp"
-                alt="Kids playing soccer"
-                width={200}
-                height={200}
-                className={styles.circleImg}
-              />
-            </div>
+          {/* Top right - main photo (white border) */}
+          <div className={styles.photoMain}>
+            <Image
+              src="/Images/hero-kids.webp"
+              alt="Kids doing partner yoga poses"
+              width={340}
+              height={280}
+              className={styles.photoImg}
+              priority
+            />
           </div>
 
-          {/* Decorative circles */}
-          <div className={styles.decoCircleOrange} />
-          <div className={styles.decoCircleTeal} />
-          <div className={styles.decoCircleNavy} />
+          {/* Middle left - soccer (orange border) */}
+          <div className={styles.photoSecondary}>
+            <Image
+              src="/Images/intramurals/soccer-group.webp"
+              alt="Kids playing intramural soccer"
+              width={280}
+              height={200}
+              className={styles.photoImg}
+            />
+          </div>
 
-          <span className={styles.wholeChildTag}>Whole child approach</span>
+          {/* Bottom right - outdoor class (teal border) */}
+          <div className={styles.photoTertiary}>
+            <Image
+              src="/Images/wellness/indoor-class.webp"
+              alt="Kids in outdoor wellness class"
+              width={220}
+              height={160}
+              className={styles.photoImg}
+            />
+          </div>
         </div>
       </div>
 
