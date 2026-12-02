@@ -54,16 +54,6 @@ export default function HomeHero() {
         </div>
 
         <div className={styles.collage}>
-          {/* Tag with heart icon */}
-          <div className={styles.tag}>
-            <span className={styles.tagIcon}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2621A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>
-              </svg>
-            </span>
-            Whole child approach
-          </div>
-
           {/* Main circle - top right */}
           <div className={styles.circle1}>
             <div className={styles.circleRing1} />
