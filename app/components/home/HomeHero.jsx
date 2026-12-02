@@ -84,30 +84,30 @@ export default function HomeHero() {
         </div>
 
         <div className={styles.photos}>
-          {/* Main large circle */}
+          {/* Main large circle - wellness */}
           <div className={styles.circleMain}>
             <div className={styles.circleRing} />
             <div className={styles.circleInner}>
               <Image
-                src="/Images/wellness/outdoor-class.webp"
-                alt="Outdoor yoga class with children"
-                width={320}
-                height={320}
+                src="/Images/hero-kids.webp"
+                alt="Kids in wellness program"
+                width={400}
+                height={400}
                 className={styles.circleImg}
                 priority
               />
             </div>
           </div>
 
-          {/* Secondary circle */}
+          {/* Secondary circle - soccer (overlapping) */}
           <div className={styles.circleSecondary}>
             <div className={styles.circleRingTeal} />
             <div className={styles.circleInnerSmall}>
               <Image
-                src="/Images/hero-kids.webp"
-                alt="Kids in wellness program"
-                width={140}
-                height={140}
+                src="/Images/intramurals/soccer-group.webp"
+                alt="Kids playing soccer"
+                width={200}
+                height={200}
                 className={styles.circleImg}
               />
             </div>
