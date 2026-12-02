@@ -646,12 +646,12 @@
 /* Sticky Save Bar */
 .saveBar {
   position: fixed;
-  bottom: 68px;
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   padding: 12px 20px;
   background: linear-gradient(to top, var(--paper) 70%, transparent);
-  z-index: 90;
+  z-index: 101;
 }
 
 @media (min-width: 761px) {
@@ -694,7 +694,7 @@
 /* Toast */
 .toast {
   position: fixed;
-  bottom: 140px;
+  bottom: calc(160px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   background: var(--navy);
@@ -704,7 +704,7 @@
   font-family: "Baloo 2", sans-serif;
   font-weight: 700;
   font-size: 13px;
-  z-index: 100;
+  z-index: 102;
   animation: fadeIn 0.2s ease;
 }
 
