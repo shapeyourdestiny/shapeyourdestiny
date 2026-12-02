@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getSurvey } from "@/lib/surveys";
-import { getSurveyStats } from "@/lib/surveys/queries";
+import { getSurveyStats, getSurveyResponses } from "@/lib/surveys/queries";
 import { getSurveySends, getAllDistricts } from "@/lib/surveys/sends";
 import SurveyPageClient from "./SurveyPageClient";
 import styles from "../page.module.css";
@@ -26,10 +26,11 @@ export default async function SurveyPage({ params }) {
     notFound();
   }
 
-  const [stats, sends, allDistricts] = await Promise.all([
+  const [stats, sends, allDistricts, responses] = await Promise.all([
     getSurveyStats(slug, survey),
     getSurveySends(slug),
     getAllDistricts(),
+    getSurveyResponses(slug),
   ]);
 
   // Calculate stats per send
@@ -54,10 +55,12 @@ export default async function SurveyPage({ params }) {
           slug: survey.slug,
           title: survey.title,
           period: survey.period,
+          sections: survey.sections,
         }}
         sends={sendsWithStats}
         allDistricts={allDistricts}
         totalResponses={stats.totalResponses}
+        responses={responses}
       />
     </div>
   );

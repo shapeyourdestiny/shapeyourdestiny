@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hashIP, getClientIP, checkRateLimit } from "@/lib/security/rate-limit";
-import { sendSurveyFeedbackNotification } from "@/lib/email";
+import { sendSurveyResponseNotification } from "@/lib/email";
 import { getSurvey, isSurveyOpen, getQuestionMap, getRequiredQuestionIds } from "@/lib/surveys";
 import { getSendByLinkSlug, isSendOpen } from "@/lib/surveys/sends";
 
@@ -95,6 +95,9 @@ export async function POST(request, { params }) {
       }
     }
 
+    // Get aliases from survey config for backwards compatibility
+    const aliases = survey.aliases || {};
+
     // Validate and clean all answers
     for (const [id, value] of Object.entries(answers || {})) {
       const q = questionMap[id];
@@ -103,7 +106,7 @@ export async function POST(request, { params }) {
       if (!q) continue;
 
       // Validate by type
-      const validationResult = validateAnswer(q, value);
+      const validationResult = validateAnswer(q, value, aliases);
       if (validationResult.error) {
         errors[id] = validationResult.error;
       } else if (validationResult.value !== undefined) {
@@ -133,7 +136,7 @@ export async function POST(request, { params }) {
     // Save to database
     const adminClient = createAdminClient();
 
-    const { error: insertError } = await adminClient
+    const { data: insertedResponse, error: insertError } = await adminClient
       .from("survey_responses")
       .insert({
         survey_slug: slug,
@@ -143,7 +146,7 @@ export async function POST(request, { params }) {
         district_id: districtId,
         send_id: sendData.id,
       })
-      .select("id")
+      .select("id, submitted_at")
       .single();
 
     if (insertError) {
@@ -176,13 +179,17 @@ export async function POST(request, { params }) {
       }
 
       if (adminEmails.length > 0) {
-        await sendSurveyFeedbackNotification({
+        await sendSurveyResponseNotification({
+          responseId: insertedResponse.id,
           surveySlug: slug,
-          school: school || "Anonymous school",
+          survey,
+          answers: cleanedAnswers,
+          school: school || null,
           district: districtName,
-          overall: cleanedAnswers.overall,
-          recommend: cleanedAnswers.recommend,
-          attendance: cleanedAnswers.attendance,
+          role: cleanedAnswers.role || null,
+          name: cleanedAnswers.name || null,
+          submittedAt: insertedResponse.submitted_at,
+          districtSlug: sendSlug,
           adminEmails,
         });
       }
@@ -211,7 +218,7 @@ function isQuestionAnswered(q, value) {
   return true;
 }
 
-function validateAnswer(q, value) {
+function validateAnswer(q, value, aliases = {}) {
   if (value === undefined || value === null || value === "") {
     return { value: undefined };
   }
@@ -219,10 +226,15 @@ function validateAnswer(q, value) {
   switch (q.type) {
     case "dropdown":
     case "choice":
-      if (!q.options.includes(value)) {
-        return { error: "Please pick one" };
+      // Check if value matches directly
+      if (q.options.includes(value)) {
+        return { value };
       }
-      return { value };
+      // Check if value is an alias that maps to a valid option
+      if (aliases[value] && q.options.includes(aliases[value])) {
+        return { value: aliases[value] };
+      }
+      return { error: "Please pick one" };
 
     case "checkboxes":
       if (!Array.isArray(value)) {

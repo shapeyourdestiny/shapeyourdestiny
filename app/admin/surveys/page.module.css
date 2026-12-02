@@ -599,3 +599,30 @@
 .headerButtonsWrap {
   position: relative;
 }
+
+/* =============================================================================
+   DISTRICT FILTER
+   ============================================================================= */
+
+.districtFilter {
+  margin-left: auto;
+  padding: 8px 12px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  font-family: var(--font-nunito), 'Nunito', sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+}
+
+.districtFilter:focus {
+  outline: none;
+  border-color: var(--navy);
+}
+
+@media (max-width: 600px) {
+  .districtFilter {
+    margin-left: 0;
+    flex: 1;
+  }
+}
