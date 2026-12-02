@@ -97,7 +97,7 @@ const MOBILE_TABS = [
   },
   {
     href: "/instructor/availability",
-    label: "Hours",
+    label: "Availability",
     icon: <ClockIcon />,
     activeFor: ["/instructor/availability"],
   },

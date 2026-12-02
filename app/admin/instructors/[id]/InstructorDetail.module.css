@@ -795,6 +795,136 @@
   opacity: 0.7;
 }
 
+/* Unavailability Grid (new format) */
+.unavailabilityGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.unavailDayCard {
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.unavailDayHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.unavailDayName {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.unavailStatusPill {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.statusAvailable {
+  background: rgba(79, 163, 71, 0.12);
+  color: var(--green);
+}
+
+.statusPartial {
+  background: rgba(242, 166, 94, 0.14);
+  color: var(--orange-dark);
+}
+
+.statusUnavailable {
+  background: rgba(224, 89, 76, 0.12);
+  color: var(--red);
+}
+
+.unavailBlock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(224, 89, 76, 0.1);
+  font-size: 12px;
+  font-weight: 700;
+  color: #7A2A23;
+}
+
+.unavailRemoveBtn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: #7A2A23;
+  font-size: 16px;
+  font-weight: 700;
+  transition: background 0.15s ease;
+}
+
+.unavailRemoveBtn:hover {
+  background: rgba(224, 89, 76, 0.15);
+}
+
+.unavailBlockDisplay {
+  font-size: 12px;
+  color: var(--red);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.unavailAvailableLabel {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.unavailQuickButtons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.unavailQuickBtn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tint-deep);
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--navy);
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.unavailQuickBtn:hover {
+  border-color: var(--navy);
+  background: var(--paper);
+}
+
+.availLegendDotAvailable {
+  background: var(--green);
+}
+
+.availLegendDotUnavailable {
+  background: var(--red);
+}
+
 /* Large Availability Grid */
 .availabilityGridLarge {
   display: flex;

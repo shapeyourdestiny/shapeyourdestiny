@@ -6,7 +6,7 @@ import Image from "next/image";
 import styles from "./InstructorsList.module.css";
 import AddInstructorModal from "./AddInstructorModal";
 import { formatPhone } from "@/lib/format";
-import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS } from "@/lib/availability/blocks";
+import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, minutesToTime, timeToMinutes } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
 
 const AVATAR_COLORS = [
@@ -57,7 +57,43 @@ function getBlockShort(blockId) {
   return mapping[blockId] || blockId;
 }
 
-// Format availability as compact day chips: "Mon: M, Mid", "Tue: AS"
+// Check if availability has any data (supports both formats)
+function hasAvailabilityData(avail) {
+  if (!avail) return false;
+  // New format
+  if (avail.unavailable && Object.keys(avail.unavailable).length > 0) return true;
+  // Legacy format
+  if (avail.blocks && Object.keys(avail.blocks).length > 0) return true;
+  return false;
+}
+
+// Format unavailable times for display
+function formatUnavailableChips(unavailable) {
+  if (!unavailable || Object.keys(unavailable).length === 0) return null;
+
+  const chips = [];
+  for (const day of WEEKDAYS) {
+    const dayData = unavailable[day];
+    if (!dayData) {
+      chips.push({ day, status: "available", label: "Free" });
+    } else if (dayData === "all_day") {
+      chips.push({ day, status: "unavailable", label: "Off" });
+    } else if (Array.isArray(dayData) && dayData.length > 0) {
+      // Format time ranges
+      const ranges = dayData.map((r) => {
+        const start = minutesToTime(timeToMinutes(r.start));
+        const end = minutesToTime(timeToMinutes(r.end));
+        return `${start}-${end}`;
+      }).join(", ");
+      chips.push({ day, status: "partial", label: ranges });
+    } else {
+      chips.push({ day, status: "available", label: "Free" });
+    }
+  }
+  return chips.filter((c) => c.status !== "available" || chips.every((x) => x.status === "available"));
+}
+
+// Format availability as compact day chips: "Mon: M, Mid", "Tue: AS" (legacy format)
 function formatAvailabilityChips(blocks) {
   if (!blocks || Object.keys(blocks).length === 0) return null;
 
@@ -108,7 +144,7 @@ export default function InstructorsList({
 
     instructors.forEach((inst) => {
       const avail = availabilityMap[inst.id];
-      if (avail && Object.keys(avail.blocks || {}).length > 0) {
+      if (hasAvailabilityData(avail)) {
         set++;
         if (isStale(avail.updated_at)) {
           stale++;
@@ -172,7 +208,7 @@ export default function InstructorsList({
       let matchesSummary = true;
       if (availabilitySummaryFilter) {
         const avail = availabilityMap[inst.id];
-        const hasAvailability = avail && Object.keys(avail.blocks || {}).length > 0;
+        const hasAvailability = hasAvailabilityData(avail);
 
         if (availabilitySummaryFilter === "set") {
           matchesSummary = hasAvailability;
@@ -484,8 +520,12 @@ export default function InstructorsList({
             ) : (
               filteredInstructors.map((instructor) => {
                 const avail = availabilityMap[instructor.id];
-                const hasAvailability = avail && Object.keys(avail.blocks || {}).length > 0;
-                const availChips = hasAvailability ? formatAvailabilityChips(avail.blocks) : null;
+                const hasAvailability = hasAvailabilityData(avail);
+                // Use new format if available, otherwise fall back to legacy
+                const hasNewFormat = avail?.unavailable && Object.keys(avail.unavailable).length > 0;
+                const availChips = hasAvailability
+                  ? (hasNewFormat ? formatUnavailableChips(avail.unavailable) : formatAvailabilityChips(avail.blocks))
+                  : null;
                 const currentClasses = assignmentCounts[instructor.id] || 0;
                 const maxClasses = avail?.max_classes_per_week;
                 const stale = hasAvailability && isStale(avail.updated_at);
@@ -531,8 +571,13 @@ export default function InstructorsList({
                         <>
                           <div className={styles.availChips}>
                             {availChips?.slice(0, 3).map((chip) => (
-                              <span key={chip.day} className={styles.availChip}>
-                                {chip.day}: {chip.blocks}
+                              <span
+                                key={chip.day}
+                                className={`${styles.availChip} ${chip.status === "unavailable" ? styles.availChipOff : chip.status === "partial" ? styles.availChipPartial : ""}`}
+                              >
+                                {hasNewFormat
+                                  ? `${chip.day}: ${chip.label}`
+                                  : `${chip.day}: ${chip.blocks}`}
                               </span>
                             ))}
                             {availChips && availChips.length > 3 && (

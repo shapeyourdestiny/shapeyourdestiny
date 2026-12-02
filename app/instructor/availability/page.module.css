@@ -7,76 +7,43 @@
 .header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 20px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  gap: 12px;
 }
 
 .header h1 {
-  font-size: 20px;
+  font-family: "Baloo 2", sans-serif;
+  font-size: 22px;
+  font-weight: 700;
   margin: 0;
+  line-height: 1.1;
 }
 
-.statusPill {
+.subtitle {
+  font-size: 13px;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  margin: 0 0 16px;
+}
+
+.updatedPill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   font-family: "Nunito", sans-serif;
   font-weight: 800;
   font-size: 11px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 999px;
-}
-
-.statusPill.set {
   background: rgba(79, 163, 71, 0.12);
   color: var(--green);
+  flex-shrink: 0;
 }
 
-.statusPill.notSet {
-  background: var(--tint-deep);
-  color: var(--ink-soft);
-}
-
-.statusPill svg {
+.updatedPill svg {
   width: 12px;
   height: 12px;
-}
-
-/* Legend */
-.legend {
-  background: var(--tint);
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 20px;
-}
-
-.legendTitle {
-  font-family: "Baloo 2", sans-serif;
-  font-weight: 700;
-  font-size: 12px;
-  color: var(--ink-soft);
-  margin-bottom: 8px;
-}
-
-.legendItems {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
-.legendItem {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--ink);
-}
-
-.legendDot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--navy);
 }
 
 /* Day Cards */
@@ -89,8 +56,9 @@
 
 .dayCard {
   background: var(--paper);
+  border: 1px solid var(--tint-deep);
   border-radius: 16px;
-  padding: 14px 16px;
+  padding: 12px 14px;
   box-shadow: var(--shadow);
 }
 
@@ -98,7 +66,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .dayName {
@@ -108,90 +76,248 @@
   color: var(--ink);
 }
 
-.dayStatus {
+.statusPill {
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
   font-size: 11px;
-  color: var(--ink-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
 }
 
-.dayStatus.available {
+.statusOk {
+  background: rgba(79, 163, 71, 0.12);
   color: var(--green);
 }
 
-.blockButtons {
+.statusPart {
+  background: rgba(242, 166, 94, 0.14);
+  color: #B5651D;
+}
+
+.statusNo {
+  background: rgba(224, 89, 76, 0.12);
+  color: var(--red);
+}
+
+/* Timeline */
+.timeline {
+  position: relative;
+  height: 10px;
+  margin-bottom: 4px;
+}
+
+.timelineTrack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 10px;
+  background: rgba(79, 163, 71, 0.15);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.timelineUnavailable {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(224, 89, 76, 0.4);
+}
+
+.timelineTicks {
   display: flex;
-  gap: 8px;
-}
-
-.blockBtn {
-  flex: 1;
-  min-height: 52px;
-  background: var(--tint);
-  border: 2px solid transparent;
-  border-radius: 12px;
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  font-family: inherit;
-}
-
-.blockBtn:hover {
-  border-color: var(--navy);
-}
-
-.blockBtn.selected {
-  background: var(--navy);
-  border-color: var(--navy);
-}
-
-.blockLabel {
-  font-family: "Baloo 2", sans-serif;
-  font-weight: 700;
-  font-size: 12px;
-  color: var(--ink);
-}
-
-.blockBtn.selected .blockLabel {
-  color: #fff;
-}
-
-.blockHint {
+  justify-content: space-between;
   font-size: 10px;
   color: var(--ink-soft);
+  font-weight: 700;
+  padding: 0 2px;
 }
 
-.blockBtn.selected .blockHint {
-  color: rgba(255, 255, 255, 0.7);
-}
-
-/* Quick Actions */
-.quickActions {
+/* Unavailable Block */
+.unavailableBlock {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(224, 89, 76, 0.1);
+  font-size: 13px;
+  font-weight: 700;
+  color: #7A2A23;
 }
 
-.quickBtn {
-  background: var(--tint);
+.removeBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
   border: none;
-  border-radius: 999px;
-  padding: 8px 14px;
+  cursor: pointer;
+  color: #7A2A23;
+  transition: background 0.15s ease;
+}
+
+.removeBtn:hover {
+  background: rgba(224, 89, 76, 0.15);
+}
+
+.removeBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Add Button */
+.addBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-family: "Nunito", sans-serif;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.addBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.addBtn:hover {
+  color: var(--navy-deep);
+}
+
+/* Editor */
+.editor {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1.5px solid var(--navy);
+  background: #F6F8FE;
+}
+
+.editorTitle {
   font-family: "Baloo 2", sans-serif;
   font-weight: 700;
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+/* Presets */
+.presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.preset {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tint-deep);
+  font-family: "Nunito", sans-serif;
   font-size: 12px;
-  color: var(--ink-soft);
+  font-weight: 800;
+  color: var(--navy);
+  background: #fff;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.quickBtn:hover {
-  background: var(--tint-deep);
+.preset:hover {
+  border-color: var(--navy);
+  background: var(--tint);
+}
+
+/* Time Inputs */
+.timeInputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.timeInput {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeInput label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.timeInput select {
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 12px;
+  background: #fff;
+  font-family: "Baloo 2", sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235A6385' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+.timeInput select:focus {
+  outline: none;
+  border-color: var(--navy);
+}
+
+/* Editor Buttons */
+.editorButtons {
+  display: flex;
+  gap: 8px;
+}
+
+.editorBtn {
+  flex: 1;
+  height: 40px;
+  border-radius: 12px;
+  font-family: "Nunito", sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1.5px solid var(--tint-deep);
+  background: #fff;
+  color: var(--ink-soft);
+}
+
+.editorBtn:hover {
+  border-color: var(--navy);
   color: var(--navy);
+}
+
+.editorBtnPrimary {
+  background: var(--navy);
+  color: #fff;
+  border-color: var(--navy);
+}
+
+.editorBtnPrimary:hover {
+  background: var(--navy-deep);
+  border-color: var(--navy-deep);
+  color: #fff;
 }
 
 /* Settings Card */
@@ -294,6 +420,7 @@
   background: var(--tint);
   resize: none;
   min-height: 60px;
+  margin-top: 10px;
   transition: all 0.15s ease;
 }
 
@@ -434,6 +561,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  box-shadow: 0 10px 24px rgba(31, 49, 104, 0.25);
 }
 
 .saveBtn:hover:not(:disabled) {

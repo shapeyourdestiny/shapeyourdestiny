@@ -1,7 +1,18 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS } from "@/lib/availability/blocks";
+import {
+  WEEKDAYS,
+  QUICK_PICKS,
+  DAY_START,
+  DAY_END,
+  timeToMinutes,
+  minutesToTime,
+  minutesToTime24,
+  getDayStatus,
+  getUnavailableBarSegments,
+  toDayFull,
+} from "@/lib/availability/blocks";
 import { updateAvailabilityAction } from "@/lib/availability/actions";
 import styles from "./page.module.css";
 
@@ -11,15 +22,22 @@ const CheckIcon = () => (
   </svg>
 );
 
-const MinusIcon = () => (
+const XIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <line x1="5" y1="12" x2="19" y2="12" />
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
 
 const PlusIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <line x1="12" y1="5" x2="12" y2="19" />
+    <line x1="5" y1="12" x2="19" y2="12" />
+  </svg>
+);
+
+const MinusIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
     <line x1="5" y1="12" x2="19" y2="12" />
   </svg>
 );
@@ -37,73 +55,130 @@ function formatClassDays(days) {
   return days.join("/");
 }
 
+// Time picker options (every 30 min from 7am to 7pm)
+function generateTimeOptions() {
+  const options = [];
+  for (let mins = DAY_START; mins <= DAY_END; mins += 30) {
+    options.push({
+      value: minutesToTime24(mins),
+      label: minutesToTime(mins),
+    });
+  }
+  return options;
+}
+
+const TIME_OPTIONS = generateTimeOptions();
+
 export default function AvailabilityClient({
   initialAvailability,
   fittingClasses,
 }) {
-  const [blocks, setBlocks] = useState(initialAvailability?.blocks || {});
+  // Convert legacy blocks to unavailable format if needed
+  const getInitialUnavailable = () => {
+    if (initialAvailability?.unavailable && Object.keys(initialAvailability.unavailable).length > 0) {
+      return initialAvailability.unavailable;
+    }
+    // If we have blocks but no unavailable, treat as no data yet
+    return {};
+  };
+
+  const [unavailable, setUnavailable] = useState(getInitialUnavailable());
   const [maxClasses, setMaxClasses] = useState(initialAvailability?.max_classes_per_week ?? null);
   const [note, setNote] = useState(initialAvailability?.note || "");
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
   const [error, setError] = useState(null);
 
+  // Track which day has the editor open
+  const [editingDay, setEditingDay] = useState(null);
+  const [editStart, setEditStart] = useState("09:00");
+  const [editEnd, setEditEnd] = useState("13:00");
+
   const hasChanges = useCallback(() => {
     const original = initialAvailability || {};
-    const originalBlocks = original.blocks || {};
+    const originalUnavailable = original.unavailable || {};
     const originalMax = original.max_classes_per_week ?? null;
     const originalNote = original.note || "";
 
-    if (JSON.stringify(blocks) !== JSON.stringify(originalBlocks)) return true;
+    if (JSON.stringify(unavailable) !== JSON.stringify(originalUnavailable)) return true;
     if (maxClasses !== originalMax) return true;
     if (note !== originalNote) return true;
 
     return false;
-  }, [blocks, maxClasses, note, initialAvailability]);
+  }, [unavailable, maxClasses, note, initialAvailability]);
 
-  const toggleBlock = (day, blockId) => {
-    setBlocks((prev) => {
-      const dayBlocks = prev[day] || [];
-      const newDayBlocks = dayBlocks.includes(blockId)
-        ? dayBlocks.filter((b) => b !== blockId)
-        : [...dayBlocks, blockId];
+  // Add an unavailable range to a day
+  const addUnavailableRange = (day, range) => {
+    setUnavailable((prev) => {
+      const existing = prev[day];
 
-      if (newDayBlocks.length === 0) {
+      // If adding all_day, replace everything
+      if (range === "all_day") {
+        return { ...prev, [day]: "all_day" };
+      }
+
+      // If currently all_day, can't add more ranges
+      if (existing === "all_day") {
+        return prev;
+      }
+
+      // Add to existing array or create new
+      const existingRanges = Array.isArray(existing) ? existing : [];
+      return { ...prev, [day]: [...existingRanges, range] };
+    });
+  };
+
+  // Remove an unavailable range from a day
+  const removeUnavailableRange = (day, index) => {
+    setUnavailable((prev) => {
+      const existing = prev[day];
+
+      // If all_day, remove it entirely
+      if (existing === "all_day") {
         const { [day]: _, ...rest } = prev;
         return rest;
       }
 
-      return { ...prev, [day]: newDayBlocks };
-    });
-  };
-
-  const copyMondayToAll = () => {
-    const mondayBlocks = blocks["Mon"] || [];
-    if (mondayBlocks.length === 0) return;
-
-    setBlocks((prev) => {
-      const newBlocks = { ...prev };
-      WEEKDAYS.forEach((day) => {
-        if (mondayBlocks.length > 0) {
-          newBlocks[day] = [...mondayBlocks];
+      // Remove from array
+      if (Array.isArray(existing)) {
+        const newRanges = existing.filter((_, i) => i !== index);
+        if (newRanges.length === 0) {
+          const { [day]: _, ...rest } = prev;
+          return rest;
         }
-      });
-      return newBlocks;
+        return { ...prev, [day]: newRanges };
+      }
+
+      return prev;
     });
   };
 
-  const selectAllWeekdays = () => {
-    setBlocks((prev) => {
-      const newBlocks = { ...prev };
-      WEEKDAYS.forEach((day) => {
-        newBlocks[day] = [...TIME_BLOCK_IDS];
-      });
-      return newBlocks;
-    });
+  // Handle quick pick selection
+  const handleQuickPick = (day, pickId) => {
+    const pick = QUICK_PICKS[pickId];
+    if (pick.isAllDay) {
+      addUnavailableRange(day, "all_day");
+    } else {
+      addUnavailableRange(day, { start: pick.start, end: pick.end });
+    }
+    setEditingDay(null);
   };
 
-  const clearAll = () => {
-    setBlocks({});
+  // Handle custom time range submission
+  const handleAddCustomRange = (day) => {
+    const startMins = timeToMinutes(editStart);
+    const endMins = timeToMinutes(editEnd);
+
+    if (startMins >= endMins) {
+      setError("End time must be after start time");
+      return;
+    }
+
+    addUnavailableRange(day, { start: editStart, end: editEnd });
+    setEditingDay(null);
+    setEditStart("09:00");
+    setEditEnd("13:00");
+    setError(null);
   };
 
   const handleSave = async () => {
@@ -111,7 +186,7 @@ export default function AvailabilityClient({
     setError(null);
 
     try {
-      const result = await updateAvailabilityAction(blocks, maxClasses, note);
+      const result = await updateAvailabilityAction(unavailable, maxClasses, note);
 
       if (result.success) {
         setToast("Availability saved");
@@ -127,112 +202,216 @@ export default function AvailabilityClient({
     }
   };
 
-  const getDayStatus = (day) => {
-    const dayBlocks = blocks[day] || [];
-    if (dayBlocks.length === 0) return "Not available";
-    if (dayBlocks.length === TIME_BLOCK_IDS.length) return "All day";
-    return dayBlocks.map((b) => TIME_BLOCKS[b]?.label || b).join(", ");
+  const getStatusLabel = (day) => {
+    const status = getDayStatus(unavailable[day]);
+    switch (status) {
+      case "available":
+        return "Available all day";
+      case "partial":
+        return "Partly available";
+      case "unavailable":
+        return "Can&apos;t work";
+      default:
+        return "";
+    }
   };
 
-  const isSet = initialAvailability && Object.keys(initialAvailability.blocks || {}).length > 0;
+  const getStatusClass = (day) => {
+    const status = getDayStatus(unavailable[day]);
+    switch (status) {
+      case "available":
+        return styles.statusOk;
+      case "partial":
+        return styles.statusPart;
+      case "unavailable":
+        return styles.statusNo;
+      default:
+        return "";
+    }
+  };
+
+  const hasData = Object.keys(unavailable).length > 0 ||
+    (initialAvailability?.blocks && Object.keys(initialAvailability.blocks).length > 0);
   const updatedAt = initialAvailability?.updated_at;
 
   return (
     <div className={styles.page}>
       {/* Header */}
       <div className={styles.header}>
-        <h1>Your Availability</h1>
-        <span className={`${styles.statusPill} ${isSet ? styles.set : styles.notSet}`}>
-          {isSet ? (
-            <>
-              <CheckIcon />
-              Updated {formatDate(updatedAt)}
-            </>
-          ) : (
-            "Not set yet"
-          )}
-        </span>
+        <h1>When can&apos;t you teach?</h1>
+        {hasData && updatedAt && (
+          <span className={styles.updatedPill}>
+            <CheckIcon />
+            Updated {formatDate(updatedAt)}
+          </span>
+        )}
       </div>
 
-      {/* Legend */}
-      <div className={styles.legend}>
-        <div className={styles.legendTitle}>Time Blocks</div>
-        <div className={styles.legendItems}>
-          {TIME_BLOCK_IDS.map((blockId) => (
-            <div key={blockId} className={styles.legendItem}>
-              <div className={styles.legendDot} />
-              <span>
-                {TIME_BLOCKS[blockId].label} ({TIME_BLOCKS[blockId].hint})
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <p className={styles.subtitle}>
+        You&apos;re available any time you don&apos;t list here. Add the times you can&apos;t work each week.
+      </p>
 
       {error && <div className={styles.error}>{error}</div>}
 
       {/* Day Cards */}
       <div className={styles.dayCards}>
         {WEEKDAYS.map((day) => {
-          const dayBlocks = blocks[day] || [];
-          const statusText = getDayStatus(day);
-          const isAvailable = dayBlocks.length > 0;
+          const dayUnavailable = unavailable[day];
+          const status = getDayStatus(dayUnavailable);
+          const isEditing = editingDay === day;
+          const barSegments = getUnavailableBarSegments(dayUnavailable);
 
           return (
             <div key={day} className={styles.dayCard}>
+              {/* Day Header */}
               <div className={styles.dayHeader}>
-                <span className={styles.dayName}>{day}</span>
-                <span className={`${styles.dayStatus} ${isAvailable ? styles.available : ""}`}>
-                  {statusText}
+                <span className={styles.dayName}>{toDayFull(day)}</span>
+                <span className={`${styles.statusPill} ${getStatusClass(day)}`}>
+                  {getStatusLabel(day)}
                 </span>
               </div>
-              <div className={styles.blockButtons}>
-                {TIME_BLOCK_IDS.map((blockId) => {
-                  const block = TIME_BLOCKS[blockId];
-                  const isSelected = dayBlocks.includes(blockId);
 
-                  return (
-                    <button
-                      key={blockId}
-                      type="button"
-                      className={`${styles.blockBtn} ${isSelected ? styles.selected : ""}`}
-                      onClick={() => toggleBlock(day, blockId)}
-                    >
-                      <span className={styles.blockLabel}>{block.label}</span>
-                      <span className={styles.blockHint}>{block.hint}</span>
-                    </button>
-                  );
-                })}
+              {/* Timeline Bar */}
+              <div className={styles.timeline}>
+                <div className={styles.timelineTrack}>
+                  {barSegments.map((seg, i) => (
+                    <div
+                      key={i}
+                      className={styles.timelineUnavailable}
+                      style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
+                    />
+                  ))}
+                </div>
               </div>
+              <div className={styles.timelineTicks}>
+                <span>8am</span>
+                <span>12pm</span>
+                <span>3pm</span>
+                <span>6pm</span>
+              </div>
+
+              {/* Existing unavailable ranges */}
+              {dayUnavailable === "all_day" && (
+                <div className={styles.unavailableBlock}>
+                  <span>Can&apos;t work all day</span>
+                  <button
+                    type="button"
+                    className={styles.removeBtn}
+                    onClick={() => removeUnavailableRange(day, 0)}
+                  >
+                    <XIcon />
+                  </button>
+                </div>
+              )}
+
+              {Array.isArray(dayUnavailable) &&
+                dayUnavailable.map((range, i) => (
+                  <div key={i} className={styles.unavailableBlock}>
+                    <span>
+                      Can&apos;t work {minutesToTime(timeToMinutes(range.start))} to{" "}
+                      {minutesToTime(timeToMinutes(range.end))}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.removeBtn}
+                      onClick={() => removeUnavailableRange(day, i)}
+                    >
+                      <XIcon />
+                    </button>
+                  </div>
+                ))}
+
+              {/* Editor */}
+              {isEditing ? (
+                <div className={styles.editor}>
+                  <div className={styles.editorTitle}>Add a time you can&apos;t work</div>
+
+                  {/* Quick picks */}
+                  <div className={styles.presets}>
+                    {Object.entries(QUICK_PICKS).map(([id, pick]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={styles.preset}
+                        onClick={() => handleQuickPick(day, id)}
+                      >
+                        {pick.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Custom time inputs */}
+                  <div className={styles.timeInputs}>
+                    <div className={styles.timeInput}>
+                      <label>From</label>
+                      <select
+                        value={editStart}
+                        onChange={(e) => setEditStart(e.target.value)}
+                      >
+                        {TIME_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className={styles.timeInput}>
+                      <label>To</label>
+                      <select
+                        value={editEnd}
+                        onChange={(e) => setEditEnd(e.target.value)}
+                      >
+                        {TIME_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Editor buttons */}
+                  <div className={styles.editorButtons}>
+                    <button
+                      type="button"
+                      className={styles.editorBtn}
+                      onClick={() => {
+                        setEditingDay(null);
+                        setError(null);
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.editorBtn} ${styles.editorBtnPrimary}`}
+                      onClick={() => handleAddCustomRange(day)}
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                // Add button
+                status !== "unavailable" && (
+                  <button
+                    type="button"
+                    className={styles.addBtn}
+                    onClick={() => setEditingDay(day)}
+                  >
+                    <PlusIcon />
+                    {dayUnavailable && Array.isArray(dayUnavailable) && dayUnavailable.length > 0
+                      ? "Add another"
+                      : "Add a time I can&apos;t work"}
+                  </button>
+                )
+              )}
             </div>
           );
         })}
       </div>
 
-      {/* Quick Actions */}
-      <div className={styles.quickActions}>
-        <button
-          type="button"
-          className={styles.quickBtn}
-          onClick={copyMondayToAll}
-          disabled={!blocks["Mon"] || blocks["Mon"].length === 0}
-        >
-          Copy Monday to all
-        </button>
-        <button type="button" className={styles.quickBtn} onClick={selectAllWeekdays}>
-          All weekdays
-        </button>
-        <button
-          type="button"
-          className={styles.quickBtn}
-          onClick={clearAll}
-          disabled={Object.keys(blocks).length === 0}
-        >
-          Clear all
-        </button>
-      </div>
-
-      {/* Settings */}
+      {/* Settings Card */}
       <div className={styles.settingsCard}>
         <div className={styles.settingRow}>
           <div>
@@ -283,7 +462,7 @@ export default function AvailabilityClient({
       </div>
 
       {/* Classes That Fit */}
-      {Object.keys(blocks).length > 0 && (
+      {Object.keys(unavailable).length > 0 && (
         <div className={styles.fittingCard}>
           <div className={styles.fittingHeader}>
             <h3>Classes that fit your schedule</h3>
@@ -336,7 +515,7 @@ export default function AvailabilityClient({
             onClick={handleSave}
             disabled={saving}
           >
-            {saving ? "Saving..." : "Save Availability"}
+            {saving ? "Saving..." : "Save"}
           </button>
         </div>
       )}
