@@ -16,6 +16,7 @@ export default function Footer() {
               className={styles.logo}
               width={180}
               height={52}
+              style={{ width: 'auto', height: '52px' }}
             />
             <p className={styles.tagline}>Youth wellness, sports and staff wellness programs across the Inland Empire.</p>
           </div>
