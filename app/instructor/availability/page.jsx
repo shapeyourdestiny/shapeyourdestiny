@@ -15,7 +15,13 @@ export default async function InstructorAvailabilityPage() {
     redirect("/instructor-login");
   }
 
-  const availability = await getMyAvailability();
+  let availability = null;
+  try {
+    availability = await getMyAvailability();
+  } catch (err) {
+    console.error("Error fetching availability:", err);
+    // Continue with null availability - the UI will show "not set" state
+  }
 
   // Get classes that fit the instructor's availability
   let fittingClasses = [];
