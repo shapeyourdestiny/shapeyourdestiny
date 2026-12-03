@@ -12,7 +12,7 @@ const BENEFITS = [
   },
   {
     icon: "coach",
-    text: "Meet your child\u2019s coach",
+    text: "Meet your child\u2019s instructor",
   },
 ];
 
