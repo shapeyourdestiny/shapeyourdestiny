@@ -1,0 +1,179 @@
+.section {
+  padding: 80px 0;
+  background: #fff;
+}
+
+.head {
+  text-align: left;
+  margin-bottom: 40px;
+  max-width: 600px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-baloo), 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--orange);
+  margin-bottom: 16px;
+}
+
+.eyebrow::before {
+  content: '';
+  width: 24px;
+  height: 3px;
+  background: var(--orange);
+  border-radius: 2px;
+}
+
+.heading {
+  font-size: clamp(28px, 3.6vw, 38px);
+  color: var(--navy);
+  line-height: 1.2;
+  margin-bottom: 16px;
+}
+
+.subtitle {
+  font-size: 17px;
+  color: var(--soft);
+  line-height: 1.6;
+}
+
+/* Skills grid */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 28px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(20, 44, 107, 0.1);
+}
+
+.iconWrap {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.iconWrap svg {
+  width: 32px;
+  height: 32px;
+}
+
+.iconBerry {
+  background: #FBE6EE;
+  color: #C9567A;
+}
+
+.iconTeal {
+  background: var(--tealL);
+  color: var(--teal);
+}
+
+.iconGreen {
+  background: #E4F3E6;
+  color: #4E9A5B;
+}
+
+.iconOrange {
+  background: var(--orangeL);
+  color: var(--orange);
+}
+
+.cardTitle {
+  font-size: 18px;
+  color: var(--navy);
+  margin-bottom: 8px;
+}
+
+.cardDesc {
+  font-size: 15px;
+  color: var(--soft);
+  line-height: 1.5;
+}
+
+/* Featured yoga card */
+.featured {
+  background: var(--navy);
+  border-radius: 16px;
+  padding: 32px 40px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.featuredIcon {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  background: rgba(232, 195, 106, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.featuredIcon svg {
+  width: 42px;
+  height: 42px;
+  color: var(--gold);
+}
+
+.featuredContent h3 {
+  font-size: 20px;
+  color: #fff;
+  margin-bottom: 6px;
+}
+
+.featuredContent p {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.8);
+  line-height: 1.5;
+}
+
+/* Responsive */
+@media (max-width: 860px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .section {
+    padding: 60px 0;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .card {
+    padding: 24px;
+  }
+
+  .featured {
+    flex-direction: column;
+    text-align: center;
+    padding: 28px;
+  }
+}

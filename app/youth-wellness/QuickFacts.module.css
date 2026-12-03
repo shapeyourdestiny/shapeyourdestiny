@@ -1,0 +1,106 @@
+.wrapper {
+  position: relative;
+  z-index: 10;
+  margin-top: -70px;
+  padding: 0 28px;
+}
+
+.card {
+  max-width: 1180px;
+  margin: 0 auto;
+  background: #fff;
+  border-radius: 20px;
+  padding: 32px 40px;
+  box-shadow: 0 14px 40px rgba(20, 44, 107, 0.12);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 24px;
+}
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.iconWrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.iconWrap svg {
+  width: 26px;
+  height: 26px;
+}
+
+.iconOrange {
+  background: var(--orangeL);
+  color: var(--orange);
+}
+
+.iconTeal {
+  background: var(--tealL);
+  color: var(--teal);
+}
+
+.iconBerry {
+  background: #FBE6EE;
+  color: #C9567A;
+}
+
+.iconGreen {
+  background: #E4F3E6;
+  color: #4E9A5B;
+}
+
+.text h3 {
+  font-size: 17px;
+  color: var(--navy);
+  margin-bottom: 2px;
+}
+
+.text p {
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.4;
+}
+
+/* Responsive */
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .card {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .wrapper {
+    margin-top: -50px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .fact {
+    gap: 12px;
+  }
+}
