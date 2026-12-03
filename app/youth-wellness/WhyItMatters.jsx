@@ -27,7 +27,7 @@ export default function WhyItMatters() {
             <div className={styles.author}>
               <div className={styles.authorPhoto}>
                 <Image
-                  src="/Images/destiny.webp"
+                  src="/Images/destiny.png"
                   alt="Destiny Owen"
                   width={48}
                   height={48}
