@@ -8,7 +8,7 @@ const BENEFITS = [
   },
   {
     icon: "tools",
-    text: "See the tools they use at home",
+    text: "Learn the tools they can use at home",
   },
   {
     icon: "coach",
