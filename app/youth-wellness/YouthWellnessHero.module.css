@@ -154,8 +154,13 @@
   border-color: rgba(255, 255, 255, 0.8);
 }
 
-/* Photos section */
+/* Mobile photos (inside content, hidden on desktop) */
 .photos {
+  display: none;
+}
+
+/* Desktop photos section */
+.photosDesktop {
   position: relative;
   z-index: 2;
   height: 480px;
@@ -251,14 +256,72 @@
 }
 
 /* Responsive */
-@media (max-width: 960px) {
+@media (max-width: 860px) {
   .inner {
     grid-template-columns: 1fr;
     gap: 40px;
   }
 
-  .photos {
+  .photosDesktop {
     display: none;
+  }
+
+  .photos {
+    display: block;
+    position: relative;
+    height: 300px;
+    width: 100%;
+    max-width: 360px;
+    margin: 26px auto 28px;
+  }
+
+  .photos .dashedRing {
+    width: 262px;
+    height: 262px;
+    top: -21px;
+    right: -21px;
+    left: auto;
+  }
+
+  .photos .photoLarge {
+    width: 220px;
+    height: 220px;
+    top: 0;
+    right: 0;
+    left: auto;
+    border-width: 6px;
+  }
+
+  .photos .photoMedium {
+    width: 140px;
+    height: 140px;
+    left: 0;
+    bottom: 6px;
+    border-width: 5px;
+  }
+
+  .photos .photoSmall {
+    width: 100px;
+    height: 100px;
+    right: 24px;
+    bottom: 0;
+    border-width: 5px;
+  }
+
+  .photos .sticker {
+    font-size: 12.5px;
+    padding: 8px 11px;
+  }
+
+  .photos .stickerWhite {
+    left: 0;
+    top: 28px;
+    right: auto;
+  }
+
+  .photos .stickerOrange {
+    right: 120px;
+    bottom: 0;
   }
 
   .circleOverlay {
@@ -271,6 +334,7 @@
 
   .description {
     max-width: 100%;
+    margin-bottom: 0;
   }
 }
 
