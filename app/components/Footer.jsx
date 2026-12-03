@@ -15,8 +15,8 @@ export default function Footer() {
               alt="Shape Your Destiny"
               className={styles.logo}
               width={180}
-              height={52}
-              style={{ width: 'auto', height: '52px' }}
+              height={100}
+              style={{ width: 'auto', height: 'auto', maxHeight: '100px' }}
             />
             <p className={styles.tagline}>Youth wellness, sports and staff wellness programs across the Inland Empire.</p>
           </div>

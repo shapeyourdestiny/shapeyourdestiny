@@ -24,8 +24,9 @@
 }
 
 .logo {
-  height: 52px;
+  height: auto;
   width: auto;
+  max-height: 100px;
 }
 
 .tagline {
