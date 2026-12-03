@@ -33,7 +33,6 @@ const FAVORITES = [
   "Five senses focus games",
   "Yoga games",
   "Kindness challenges",
-  "Take-home healthy recipe",
   "Medal ceremony",
 ];
 
