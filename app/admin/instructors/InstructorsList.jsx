@@ -1,13 +1,24 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import styles from "./InstructorsList.module.css";
 import AddPersonPanel from "./AddPersonPanel";
 import InvitesView from "./InvitesView";
-import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, timeToMinutes, formatHoursCompact } from "@/lib/availability/blocks";
+import SchedulingBoard from "./SchedulingBoard";
+import ClassPanel from "./ClassPanel";
+import DraftBar from "./DraftBar";
+import PlanReviewModal from "./PlanReviewModal";
+import { WEEKDAYS, formatHoursCompact } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
+import {
+  addToDraftAction,
+  removeDraftAction,
+  clearAllDraftsAction,
+  applyDraftsAction,
+} from "@/lib/schedule/actions";
+import { suggestPlan } from "@/lib/availability/plan";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -47,7 +58,6 @@ function isStale(dateStr) {
   return days > 90;
 }
 
-// Check if availability has any data
 function hasAvailabilityData(avail) {
   if (!avail) return false;
   if (avail.hours && Object.keys(avail.hours).length > 0) return true;
@@ -61,19 +71,30 @@ export default function InstructorsList({
   initialView = "list",
   inviteHistory = null,
   inviteCounts = null,
+  classesNeedingInstructors = [],
+  allClasses = [],
+  drafts: initialDrafts = [],
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [view, setView] = useState(initialView);
-  const [availabilityFilters, setAvailabilityFilters] = useState([]);
   const [availabilitySummaryFilter, setAvailabilitySummaryFilter] = useState(null);
   const [sendingReminder, setSendingReminder] = useState(false);
 
-  // Count pending invites (waiting + expired)
+  // Scheduling board state
+  const [drafts, setDrafts] = useState(initialDrafts);
+  const [selectedClass, setSelectedClass] = useState(null);
+  const [selectedDay, setSelectedDay] = useState("Mon");
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const [unassignable, setUnassignable] = useState([]);
+
+  // Count pending invites
   const pendingInviteCount = (inviteCounts?.waiting || 0) + (inviteCounts?.expired || 0);
 
   // Count instructors by status
@@ -108,39 +129,18 @@ export default function InstructorsList({
     return { set, notSet, stale };
   }, [instructors, availabilityMap]);
 
-  // Filter options for day + block combinations
-  const filterOptions = useMemo(() => {
-    const options = [];
-    for (const day of WEEKDAYS) {
-      for (const blockId of TIME_BLOCK_IDS) {
-        options.push({
-          id: `${day}-${blockId}`,
-          day,
-          blockId,
-          label: `${day} ${TIME_BLOCKS[blockId].label.toLowerCase()}`,
-        });
-      }
+  // Build class map
+  const classMap = useMemo(() => {
+    const map = {};
+    for (const cls of allClasses) {
+      map[cls.id] = cls;
     }
-    return options;
-  }, []);
-
-  const toggleFilter = (filterId) => {
-    setAvailabilityFilters((prev) =>
-      prev.includes(filterId)
-        ? prev.filter((f) => f !== filterId)
-        : [...prev, filterId]
-    );
-  };
-
-  const clearFilters = () => {
-    setAvailabilityFilters([]);
-    setAvailabilitySummaryFilter(null);
-  };
+    return map;
+  }, [allClasses]);
 
   // Filter instructors
   const filteredInstructors = useMemo(() => {
     return instructors.filter((inst) => {
-      // Search filter
       const q = searchQuery.toLowerCase();
       const matchesSearch =
         q === "" ||
@@ -149,13 +149,11 @@ export default function InstructorsList({
         (inst.phone && inst.phone.includes(q)) ||
         (inst.teachesAt && inst.teachesAt.toLowerCase().includes(q));
 
-      // Status filter
       let matchesStatus = statusFilter === "all" || inst.status === statusFilter;
       if (statusFilter === "pending") {
         matchesStatus = inst.status === "invited" || inst.status === "not_invited";
       }
 
-      // Availability summary filter
       let matchesSummary = true;
       if (availabilitySummaryFilter) {
         const avail = availabilityMap[inst.id];
@@ -170,29 +168,9 @@ export default function InstructorsList({
         }
       }
 
-      // Day/block filters (only in availability view) - disabled, needs migration to hours format
-      let matchesDayBlock = true;
-
-      return matchesSearch && matchesStatus && matchesSummary && matchesDayBlock;
+      return matchesSearch && matchesStatus && matchesSummary;
     });
-  }, [instructors, searchQuery, statusFilter, availabilitySummaryFilter, availabilityFilters, view, availabilityMap]);
-
-  // Build grid columns
-  const gridColumns = useMemo(() => {
-    const cols = [];
-    for (const day of WEEKDAYS) {
-      for (const blockId of TIME_BLOCK_IDS) {
-        cols.push({
-          id: `${day}-${blockId}`,
-          day,
-          blockId,
-          label: `${day} ${blockId.charAt(0).toUpperCase()}`,
-          fullLabel: `${day} ${TIME_BLOCKS[blockId].label}`,
-        });
-      }
-    }
-    return cols;
-  }, []);
+  }, [instructors, searchQuery, statusFilter, availabilitySummaryFilter, availabilityMap]);
 
   const handleViewChange = useCallback((newView) => {
     setView(newView);
@@ -208,20 +186,6 @@ export default function InstructorsList({
 
   const handleRowClick = (id) => {
     router.push(`/admin/instructors/${id}#availability`);
-  };
-
-  const handleOpenAddPanel = () => {
-    setAddPanelOpen(true);
-  };
-
-  const handleCloseAddPanel = () => {
-    setAddPanelOpen(false);
-  };
-
-  const handleInviteClick = async (e, instructor) => {
-    e.stopPropagation();
-    // Navigate to person's page scrolled to invite card
-    router.push(`/admin/instructors/${instructor.id}#invite`);
   };
 
   const handleSummaryChipClick = (filterType) => {
@@ -283,8 +247,125 @@ export default function InstructorsList({
     URL.revokeObjectURL(url);
   };
 
+  // Scheduling board handlers
+  const handleSelectClass = (cls) => {
+    setSelectedClass(cls);
+    // Set day to first day of class
+    if (cls?.days?.length > 0) {
+      setSelectedDay(cls.days[0]);
+    }
+  };
+
+  const handleAddToDraft = async (classId, slotType, profileId) => {
+    startTransition(async () => {
+      const result = await addToDraftAction(classId, slotType, profileId);
+      if (result.error) {
+        alert(result.error);
+      } else {
+        // Update local state
+        const instructor = instructors.find((i) => i.id === profileId);
+        setDrafts((prev) => [
+          ...prev.filter((d) => !(d.class_id === classId && d.slot_type === slotType)),
+          {
+            id: result.draft?.id,
+            class_id: classId,
+            slot_type: slotType,
+            profile_id: profileId,
+            profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
+          },
+        ]);
+      }
+    });
+  };
+
+  const handleRemoveDraft = async (draftId) => {
+    const draft = drafts.find((d) => d.id === draftId);
+    if (!draft) return;
+
+    startTransition(async () => {
+      const result = await removeDraftAction(draft.class_id, draft.slot_type);
+      if (result.error) {
+        alert(result.error);
+      } else {
+        setDrafts((prev) => prev.filter((d) => d.id !== draftId));
+      }
+    });
+  };
+
+  const handleSuggestPlan = () => {
+    const result = suggestPlan(
+      classesNeedingInstructors,
+      instructors,
+      availabilityMap,
+      drafts.map((d) => ({
+        ...d,
+        classDays: classMap[d.class_id]?.days,
+        classTime: classMap[d.class_id]?.time,
+        classEndTime: classMap[d.class_id]?.end_time,
+        classDayTimes: classMap[d.class_id]?.day_times,
+        schoolName: classMap[d.class_id]?.schoolName,
+      })),
+      allClasses,
+      assignmentCounts
+    );
+
+    setUnassignable(result.unassignable);
+
+    // Add plan entries as drafts
+    if (result.plan.length > 0) {
+      startTransition(async () => {
+        for (const entry of result.plan) {
+          await addToDraftAction(entry.classId, entry.slotType, entry.profileId);
+        }
+        // Refresh drafts
+        router.refresh();
+      });
+    }
+
+    if (result.unassignable.length > 0 || result.plan.length > 0) {
+      setReviewModalOpen(true);
+    }
+  };
+
+  const handleApplyDrafts = async (draftIds, sendEmails) => {
+    setApplying(true);
+    const result = await applyDraftsAction(draftIds || drafts.map((d) => d.id), sendEmails);
+    setApplying(false);
+
+    if (result.error) {
+      alert(result.error);
+    } else {
+      setDrafts((prev) => prev.filter((d) => !(draftIds || drafts.map((x) => x.id)).includes(d.id)));
+      setReviewModalOpen(false);
+      router.refresh();
+    }
+  };
+
+  const handleClearAllDrafts = async () => {
+    if (!confirm("Clear all draft assignments?")) return;
+
+    startTransition(async () => {
+      const result = await clearAllDraftsAction();
+      if (result.error) {
+        alert(result.error);
+      } else {
+        setDrafts([]);
+      }
+    });
+  };
+
   return (
     <div className={styles.container}>
+      {/* Draft Bar */}
+      {view === "availability" && drafts.length > 0 && (
+        <DraftBar
+          draftCount={drafts.length}
+          onReview={() => setReviewModalOpen(true)}
+          onApply={() => handleApplyDrafts(null, true)}
+          applying={applying}
+        />
+      )}
+
       {/* View Switch */}
       <div className={styles.viewSwitch}>
         <button
@@ -357,7 +438,7 @@ export default function InstructorsList({
           <button
             type="button"
             className={styles.addBtn}
-            onClick={handleOpenAddPanel}
+            onClick={() => setAddPanelOpen(true)}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 5v14M5 12h14" />
@@ -383,10 +464,10 @@ export default function InstructorsList({
         <InvitesView invites={inviteHistory} counts={inviteCounts} />
       )}
 
-      {/* Availability View Controls */}
+      {/* Availability View with Scheduling Board */}
       {view === "availability" && (
         <>
-          {/* Summary Chips */}
+          {/* Summary Chips and Actions */}
           <div className={styles.summaryChips}>
             <button
               type="button"
@@ -413,27 +494,19 @@ export default function InstructorsList({
             )}
           </div>
 
-          {/* Day/Block Filters */}
-          <div className={styles.blockFilters}>
-            {availabilityFilters.length > 0 && (
-              <button type="button" className={styles.clearBtn} onClick={clearFilters}>
-                Clear all
-              </button>
-            )}
-            {filterOptions.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`${styles.filterChip} ${availabilityFilters.includes(option.id) ? styles.filterChipActive : ""}`}
-                onClick={() => toggleFilter(option.id)}
-              >
-                Free {option.label}
-              </button>
-            ))}
-          </div>
-
           {/* Action Buttons */}
           <div className={styles.availabilityActions}>
+            <button
+              type="button"
+              className={styles.actionButton}
+              onClick={handleSuggestPlan}
+              disabled={classesNeedingInstructors.length === 0}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
+                <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+              Suggest plan
+            </button>
             <button
               type="button"
               className={styles.actionButton}
@@ -453,6 +526,46 @@ export default function InstructorsList({
               Export CSV
             </button>
           </div>
+
+          {/* Class Panel */}
+          {classesNeedingInstructors.length > 0 && (
+            <ClassPanel
+              classes={classesNeedingInstructors}
+              instructors={filteredInstructors}
+              availabilityMap={availabilityMap}
+              drafts={drafts}
+              selectedClassId={selectedClass?.id}
+              onSelectClass={handleSelectClass}
+            />
+          )}
+
+          {/* Day Tabs (mobile) */}
+          {selectedClass && (
+            <div className={styles.dayTabs}>
+              {(selectedClass.days || WEEKDAYS).map((day) => (
+                <button
+                  key={day}
+                  type="button"
+                  className={`${styles.dayTab} ${selectedDay === day ? styles.dayTabActive : ""}`}
+                  onClick={() => setSelectedDay(day)}
+                >
+                  {day}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Scheduling Board */}
+          <SchedulingBoard
+            instructors={filteredInstructors}
+            availabilityMap={availabilityMap}
+            assignmentCounts={assignmentCounts}
+            allClasses={allClasses}
+            selectedClass={selectedClass}
+            selectedDay={selectedDay}
+            drafts={drafts}
+            onAddToDraft={handleAddToDraft}
+          />
         </>
       )}
 
@@ -478,7 +591,7 @@ export default function InstructorsList({
                 <button
                   type="button"
                   className={styles.addBtn}
-                  onClick={handleOpenAddPanel}
+                  onClick={() => setAddPanelOpen(true)}
                   style={{ marginTop: 16 }}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -502,7 +615,6 @@ export default function InstructorsList({
                     className={styles.listRow}
                     onClick={() => handleRowClick(instructor.id)}
                   >
-                    {/* Instructor column */}
                     <div className={styles.nameCell}>
                       {instructor.headshotUrl ? (
                         <Image
@@ -531,13 +643,10 @@ export default function InstructorsList({
                       </span>
                     </div>
 
-                    {/* Availability column */}
                     <div className={styles.availabilityCell}>
                       {hasAvailability ? (
                         <>
-                          <div className={styles.hoursCompact}>
-                            {hoursCompact}
-                          </div>
+                          <div className={styles.hoursCompact}>{hoursCompact}</div>
                           <div className={styles.availMeta}>
                             <span className={styles.loadText}>
                               {maxClasses != null
@@ -556,7 +665,6 @@ export default function InstructorsList({
                       )}
                     </div>
 
-                    {/* Account column */}
                     <div className={styles.accountCell}>
                       {instructor.status === "active" && instructor.hasAccount ? (
                         <span className={styles.accountText}>
@@ -568,7 +676,10 @@ export default function InstructorsList({
                           <button
                             type="button"
                             className={styles.copyLinkBtn}
-                            onClick={(e) => handleInviteClick(e, instructor)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              router.push(`/admin/instructors/${instructor.id}#invite`);
+                            }}
                           >
                             View
                           </button>
@@ -577,7 +688,10 @@ export default function InstructorsList({
                         <button
                           type="button"
                           className={styles.inviteSmallBtn}
-                          onClick={(e) => handleInviteClick(e, instructor)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            router.push(`/admin/instructors/${instructor.id}#invite`);
+                          }}
                         >
                           Invite
                         </button>
@@ -586,7 +700,6 @@ export default function InstructorsList({
                       )}
                     </div>
 
-                    {/* Status column */}
                     <div className={styles.statusCell}>
                       <span className={`${styles.statusBadge} ${styles[instructor.status]}`}>
                         {instructor.status === "not_invited" ? "Not invited" :
@@ -605,112 +718,26 @@ export default function InstructorsList({
         </div>
       )}
 
-      {/* Availability Grid View */}
-      {view === "availability" && (
-        <div className={styles.gridContainer}>
-          {filteredInstructors.length === 0 ? (
-            <div className={styles.emptyState}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 00-3-3.87" />
-                <path d="M16 3.13a4 4 0 010 7.75" />
-              </svg>
-              <p>No instructors match your filters</p>
-              <span>Try removing some filter chips above</span>
-            </div>
-          ) : (
-            <div className={styles.grid}>
-              {/* Header */}
-              <div className={styles.gridHeader}>
-                <div className={styles.gridHeaderCell}>Instructor</div>
-                {gridColumns.map((col) => (
-                  <div
-                    key={col.id}
-                    className={`${styles.gridHeaderCell} ${styles.blockCell}`}
-                    title={col.fullLabel}
-                  >
-                    {col.label}
-                  </div>
-                ))}
-                <div className={styles.gridHeaderCell}>Classes</div>
-                <div className={styles.gridHeaderCell}>Updated</div>
-              </div>
-
-              {/* Rows */}
-              {filteredInstructors.map((instructor) => {
-                const avail = availabilityMap[instructor.id];
-                const hours = avail?.hours || {};
-                const updatedAt = avail?.updated_at;
-                const stale = isStale(updatedAt);
-                const classCount = assignmentCounts[instructor.id] || 0;
-                const maxClasses = avail?.max_classes_per_week;
-
-                return (
-                  <div
-                    key={instructor.id}
-                    className={`${styles.gridRow} ${stale ? styles.gridRowStale : ""}`}
-                    onClick={() => handleRowClick(instructor.id)}
-                  >
-                    <div className={styles.gridCell}>
-                      <div className={styles.gridNameCell}>
-                        <span
-                          className={styles.colorDot}
-                          style={{ background: getAvatarColor(instructor.full_name) }}
-                        />
-                        <span className={styles.gridName}>{instructor.full_name}</span>
-                      </div>
-                    </div>
-
-                    {gridColumns.map((col) => {
-                      // Check if instructor is available during this block (any overlap)
-                      const dayHours = hours[col.day] || [];
-                      const block = TIME_BLOCKS[col.blockId];
-                      const isFilled = dayHours.some((range) => {
-                        const rangeStart = timeToMinutes(range.start);
-                        const rangeEnd = timeToMinutes(range.end);
-                        return rangeStart < block.end && rangeEnd > block.start;
-                      });
-                      const isDimmed = availabilityFilters.length > 0 && !availabilityFilters.includes(col.id);
-
-                      return (
-                        <div key={col.id} className={`${styles.gridCell} ${isDimmed ? styles.gridCellDimmed : ""}`}>
-                          {isFilled ? (
-                            <div className={styles.blockFilled} title={col.fullLabel} />
-                          ) : (
-                            <div className={styles.blockEmpty} />
-                          )}
-                        </div>
-                      );
-                    })}
-
-                    <div className={styles.gridCell}>
-                      <span className={styles.loadCell}>
-                        {maxClasses != null ? `${classCount}/${maxClasses}` : classCount}
-                      </span>
-                    </div>
-
-                    <div className={styles.gridCell}>
-                      <span
-                        className={`${styles.updatedCell} ${
-                          !updatedAt ? styles.notSet : stale ? styles.staleText : ""
-                        }`}
-                      >
-                        {updatedAt ? formatDate(updatedAt) : "Not set"}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Add Person Panel */}
       <AddPersonPanel
         open={addPanelOpen}
-        onClose={handleCloseAddPanel}
+        onClose={() => setAddPanelOpen(false)}
+      />
+
+      {/* Plan Review Modal */}
+      <PlanReviewModal
+        isOpen={reviewModalOpen}
+        onClose={() => setReviewModalOpen(false)}
+        drafts={drafts}
+        classMap={classMap}
+        instructors={instructors}
+        availabilityMap={availabilityMap}
+        assignmentCounts={assignmentCounts}
+        unassignable={unassignable}
+        onRemoveDraft={handleRemoveDraft}
+        onApply={handleApplyDrafts}
+        onClearAll={handleClearAllDrafts}
+        applying={applying}
       />
     </div>
   );
