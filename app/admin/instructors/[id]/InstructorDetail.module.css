@@ -580,16 +580,190 @@
 }
 
 .resendBtn {
+  background: var(--navy);
+  border: none;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.resendBtn:hover:not(:disabled) {
+  background: var(--navy-deep);
+}
+
+.resendBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Invite info display */
+.inviteInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.inviteRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.inviteLabel {
+  font-size: 12px;
+  color: var(--ink-soft);
+  min-width: 60px;
+}
+
+.inviteValue {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.inviteCode {
+  font-family: 'Courier New', monospace;
+  font-size: 13px;
+  color: var(--navy);
+  background: var(--paper);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.inviteEmailEdit {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1.5px solid var(--navy);
+  border-radius: 6px;
+  font-size: 13px;
+  font-family: inherit;
+  background: var(--paper);
+}
+
+.inviteEmailEdit:focus {
+  outline: none;
+}
+
+.inviteActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.copyLinkBtn,
+.changeEmailBtn,
+.cancelEditBtn {
   background: var(--paper);
   border: 1.5px solid var(--tint-deep);
   border-radius: 8px;
-  padding: 8px 16px;
+  padding: 8px 14px;
   font-family: 'Baloo 2', sans-serif;
   font-weight: 700;
   font-size: 12px;
   color: var(--ink-soft);
   cursor: pointer;
   transition: all 0.15s ease;
+}
+
+.copyLinkBtn:hover,
+.changeEmailBtn:hover,
+.cancelEditBtn:hover {
+  border-color: var(--ink-soft);
+  color: var(--ink);
+}
+
+.cancelInviteBtn {
+  background: transparent;
+  border: none;
+  padding: 8px 14px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.cancelInviteBtn:hover {
+  color: var(--red);
+}
+
+.confirmCancel {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(224, 89, 76, 0.08);
+  border-radius: 8px;
+}
+
+.confirmCancel p {
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 12px;
+}
+
+.confirmActions {
+  display: flex;
+  gap: 10px;
+}
+
+.keepBtn {
+  background: var(--paper);
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.keepBtn:hover {
+  border-color: var(--ink-soft);
+  color: var(--ink);
+}
+
+.confirmCancelBtn {
+  background: var(--red);
+  border: none;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.confirmCancelBtn:hover:not(:disabled) {
+  background: #c0392b;
+}
+
+.confirmCancelBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.inviteExpired {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.inviteExpired svg {
+  width: 18px;
+  height: 18px;
 }
 
 .resendBtn:hover:not(:disabled) {

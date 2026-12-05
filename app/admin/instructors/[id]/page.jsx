@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getInstructorDetail } from "@/lib/instructors/queries";
 import { getInstructorFile } from "@/lib/instructor-notes/queries";
 import { getAttendance } from "@/lib/instructors/attendance";
@@ -187,6 +188,33 @@ export default async function InstructorDetailPage({ params }) {
     console.error("Error fetching current classes:", err);
   }
 
+  // Fetch invite details if person doesn't have an account
+  let inviteDetails = null;
+  if (!instructor.hasAccount) {
+    try {
+      const adminClient = createAdminClient();
+      const { data: invite } = await adminClient
+        .from("invite_codes")
+        .select("id, code, sent_to, sent_at, expires_at, used_by, canceled_at")
+        .eq("profile_id", id)
+        .is("used_by", null)
+        .is("canceled_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (invite) {
+        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+        inviteDetails = {
+          ...invite,
+          registerUrl: `${baseUrl}/instructor-login/register?code=${encodeURIComponent(invite.code)}`,
+        };
+      }
+    } catch (err) {
+      console.error("Error fetching invite details:", err);
+    }
+  }
+
   return (
     <Suspense fallback={null}>
       <InstructorDetail
@@ -201,6 +229,7 @@ export default async function InstructorDetailPage({ params }) {
         availability={availability}
         availabilityHistory={availabilityHistory}
         currentClasses={currentClasses}
+        inviteDetails={inviteDetails}
       />
     </Suspense>
   );

@@ -11,8 +11,10 @@ import {
   updateInstructorAction,
   updateInstructorDistrictsAction,
   sendInviteEmailAction,
+  cancelInviteAction,
   updatePayRateAction,
 } from "@/lib/instructors/actions";
+import { useToast } from "../../components/Toast";
 import NotesHistory from "./NotesHistory";
 import AttendanceTab from "./AttendanceTab";
 import { formatPhone } from "@/lib/format";
@@ -93,9 +95,10 @@ const CALENDAR_APPS = {
   other: "other app",
 };
 
-export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [] }) {
+export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [], inviteDetails = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -107,9 +110,10 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   );
 
   // Invite state
-  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteEmail, setInviteEmail] = useState(inviteDetails?.sent_to || "");
   const [sendingInvite, setSendingInvite] = useState(false);
-  const [inviteSent, setInviteSent] = useState(false);
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
 
   // Pay rate state
   const [payRate, setPayRate] = useState(initialPayRate);
@@ -132,12 +136,10 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   const [sendingReminder, setSendingReminder] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
 
-  // Helper to check if availability has data (all formats)
+  // Helper to check if availability has data
   const hasAvailabilityData = (avail) => {
     if (!avail) return false;
     if (avail.hours && Object.keys(avail.hours).length > 0) return true;
-    if (avail.unavailable && Object.keys(avail.unavailable).length > 0) return true;
-    if (avail.blocks && Object.keys(avail.blocks).length > 0) return true;
     return false;
   };
 
@@ -278,26 +280,76 @@ export default function InstructorDetail({ instructor, districts = [], notesData
     const result = await sendInviteEmailAction(instructor.id, inviteEmail);
     setSendingInvite(false);
     if (result.error) {
-      alert(result.error);
+      showToast({ message: result.error, type: "error" });
     } else {
-      setInviteSent(true);
+      showToast({
+        message: "Invite sent",
+        type: "success",
+        action: {
+          label: "Copy sign-up link",
+          onClick: () => {
+            const baseUrl = window.location.origin;
+            const registerUrl = `${baseUrl}/instructor-login/register?code=${encodeURIComponent(result.code)}`;
+            navigator.clipboard.writeText(registerUrl);
+            showToast({ message: "Link copied", type: "info" });
+          },
+        },
+      });
+      setEditingEmail(false);
       router.refresh();
     }
   };
 
   const handleResendInvite = async () => {
-    const email = prompt("Resend invite to which email?", instructor.email || "");
-    if (!email) return;
+    if (!inviteEmail.includes("@")) {
+      showToast({ message: "Please enter a valid email", type: "error" });
+      return;
+    }
     setSendingInvite(true);
-    const result = await sendInviteEmailAction(instructor.id, email);
+    const result = await sendInviteEmailAction(instructor.id, inviteEmail);
     setSendingInvite(false);
     if (result.error) {
-      alert(result.error);
+      showToast({ message: result.error, type: "error" });
     } else {
-      alert("Invite resent!");
+      showToast({
+        message: "Invite resent",
+        type: "success",
+        action: {
+          label: "Copy link",
+          onClick: () => {
+            const baseUrl = window.location.origin;
+            const registerUrl = `${baseUrl}/instructor-login/register?code=${encodeURIComponent(result.code)}`;
+            navigator.clipboard.writeText(registerUrl);
+            showToast({ message: "Link copied", type: "info" });
+          },
+        },
+      });
+      setEditingEmail(false);
       router.refresh();
     }
   };
+
+  const handleCopyInviteLink = () => {
+    if (inviteDetails?.registerUrl) {
+      navigator.clipboard.writeText(inviteDetails.registerUrl);
+      showToast({ message: "Link copied", type: "info" });
+    }
+  };
+
+  const handleCancelInvite = async () => {
+    setLoading(true);
+    const result = await cancelInviteAction(instructor.id);
+    setLoading(false);
+    setConfirmingCancel(false);
+    if (result.error) {
+      showToast({ message: result.error, type: "error" });
+    } else {
+      showToast({ message: "Invite canceled", type: "success" });
+      router.refresh();
+    }
+  };
+
+  const isInviteExpired = inviteDetails?.expires_at && new Date(inviteDetails.expires_at) < new Date();
 
   const handleStartEditPay = () => {
     setPayRateInput(payRate?.toString() || "");
@@ -1032,59 +1084,168 @@ export default function InstructorDetail({ instructor, districts = [], notesData
             </div>
           )}
 
-          {/* Account Section */}
+          {/* Invite Section */}
           {needsAccount && (
-            <div className={styles.sectionCard}>
-              <h3>Account</h3>
-              {isNotInvited ? (
+            <div className={styles.sectionCard} id="invite">
+              <h3>Invite</h3>
+              {isNotInvited && !isInviteExpired ? (
                 <div className={styles.inviteBox}>
                   <p className={styles.inviteText}>
-                    This instructor does not have an account yet. Send them an invite email to create one.
+                    Send an invite email so they can create an account.
                   </p>
-                  {inviteSent ? (
-                    <div className={styles.inviteSent}>
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M20 6L9 17l-5-5" />
-                      </svg>
-                      Invite sent!
+                  <div className={styles.inviteForm}>
+                    <input
+                      type="email"
+                      className={styles.inviteInput}
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder="instructor@email.com"
+                    />
+                    <button
+                      type="button"
+                      className={styles.inviteBtn}
+                      disabled={sendingInvite || !inviteEmail.includes("@")}
+                      onClick={handleSendInvite}
+                    >
+                      {sendingInvite ? "Sending..." : "Send invite"}
+                    </button>
+                  </div>
+                </div>
+              ) : isInvited && inviteDetails && !isInviteExpired ? (
+                <div className={styles.inviteBox}>
+                  <div className={styles.inviteInfo}>
+                    <div className={styles.inviteRow}>
+                      <span className={styles.inviteLabel}>Sent to</span>
+                      {editingEmail ? (
+                        <input
+                          type="email"
+                          className={styles.inviteEmailEdit}
+                          value={inviteEmail}
+                          onChange={(e) => setInviteEmail(e.target.value)}
+                          autoFocus
+                        />
+                      ) : (
+                        <span className={styles.inviteValue}>{inviteDetails.sent_to}</span>
+                      )}
                     </div>
-                  ) : (
-                    <div className={styles.inviteForm}>
-                      <input
-                        type="email"
-                        className={styles.inviteInput}
-                        value={inviteEmail}
-                        onChange={(e) => setInviteEmail(e.target.value)}
-                        placeholder="instructor@email.com"
-                      />
-                      <button
-                        type="button"
-                        className={styles.inviteBtn}
-                        disabled={sendingInvite || !inviteEmail.includes("@")}
-                        onClick={handleSendInvite}
-                      >
-                        {sendingInvite ? "Sending..." : "Send invite"}
-                      </button>
+                    <div className={styles.inviteRow}>
+                      <span className={styles.inviteLabel}>Sent</span>
+                      <span className={styles.inviteValue}>{formatDate(inviteDetails.sent_at)}</span>
+                    </div>
+                    <div className={styles.inviteRow}>
+                      <span className={styles.inviteLabel}>Expires</span>
+                      <span className={styles.inviteValue}>{formatDate(inviteDetails.expires_at)}</span>
+                    </div>
+                    <div className={styles.inviteRow}>
+                      <span className={styles.inviteLabel}>Code</span>
+                      <span className={styles.inviteCode}>{inviteDetails.code}</span>
+                    </div>
+                  </div>
+                  <div className={styles.inviteActions}>
+                    {editingEmail ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.cancelEditBtn}
+                          onClick={() => {
+                            setEditingEmail(false);
+                            setInviteEmail(inviteDetails.sent_to || "");
+                          }}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.inviteBtn}
+                          onClick={handleResendInvite}
+                          disabled={sendingInvite || !inviteEmail.includes("@")}
+                        >
+                          {sendingInvite ? "Sending..." : "Send to new email"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.resendBtn}
+                          disabled={sendingInvite}
+                          onClick={handleResendInvite}
+                        >
+                          Resend
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.copyLinkBtn}
+                          onClick={handleCopyInviteLink}
+                        >
+                          Copy sign-up link
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.changeEmailBtn}
+                          onClick={() => setEditingEmail(true)}
+                        >
+                          Change email
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.cancelInviteBtn}
+                          onClick={() => setConfirmingCancel(true)}
+                        >
+                          Cancel invite
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {confirmingCancel && (
+                    <div className={styles.confirmCancel}>
+                      <p>Cancel this invite? They won&apos;t be able to sign up with this code.</p>
+                      <div className={styles.confirmActions}>
+                        <button
+                          type="button"
+                          className={styles.keepBtn}
+                          onClick={() => setConfirmingCancel(false)}
+                        >
+                          Keep invite
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.confirmCancelBtn}
+                          onClick={handleCancelInvite}
+                          disabled={loading}
+                        >
+                          {loading ? "Canceling..." : "Cancel invite"}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
-              ) : isInvited ? (
+              ) : isInviteExpired ? (
                 <div className={styles.inviteBox}>
-                  <div className={styles.invitedStatus}>
+                  <div className={styles.inviteExpired}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <rect x="3" y="5" width="18" height="14" rx="2" />
-                      <path d="M3 7l9 6 9-6" />
+                      <circle cx="12" cy="12" r="10" />
+                      <path d="M12 6v6l4 2" />
                     </svg>
-                    <span>Invite sent, waiting for sign-up</span>
+                    <span>Invite expired on {formatDate(inviteDetails?.expires_at)}</span>
                   </div>
-                  <button
-                    type="button"
-                    className={styles.resendBtn}
-                    disabled={sendingInvite}
-                    onClick={handleResendInvite}
-                  >
-                    Resend invite
-                  </button>
+                  <div className={styles.inviteForm}>
+                    <input
+                      type="email"
+                      className={styles.inviteInput}
+                      value={inviteEmail}
+                      onChange={(e) => setInviteEmail(e.target.value)}
+                      placeholder={inviteDetails?.sent_to || "instructor@email.com"}
+                    />
+                    <button
+                      type="button"
+                      className={styles.inviteBtn}
+                      disabled={sendingInvite || !inviteEmail.includes("@")}
+                      onClick={handleSendInvite}
+                    >
+                      {sendingInvite ? "Sending..." : "Send a new invite"}
+                    </button>
+                  </div>
                 </div>
               ) : null}
             </div>

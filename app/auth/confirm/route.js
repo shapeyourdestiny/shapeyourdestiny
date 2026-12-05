@@ -10,7 +10,6 @@ const ALLOWED_REDIRECTS = [
   "/instructor/forms",
   "/instructor/past",
   "/instructor/incident-report",
-  "/admin/dashboard",
   "/admin/instructors",
   "/admin/schedule",
   "/admin/programs",

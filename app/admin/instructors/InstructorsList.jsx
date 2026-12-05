@@ -4,9 +4,9 @@ import { useState, useMemo, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import styles from "./InstructorsList.module.css";
-import AddInstructorModal from "./AddInstructorModal";
-import { formatPhone } from "@/lib/format";
-import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, minutesToTime, timeToMinutes, formatHoursCompact } from "@/lib/availability/blocks";
+import AddPersonPanel from "./AddPersonPanel";
+import InvitesView from "./InvitesView";
+import { TIME_BLOCKS, TIME_BLOCK_IDS, WEEKDAYS, timeToMinutes, formatHoursCompact } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
 
 const AVATAR_COLORS = [
@@ -47,89 +47,11 @@ function isStale(dateStr) {
   return days > 90;
 }
 
-// Get short block label: "M" for morning, "Mid" for midday, "AS" for after_school
-function getBlockShort(blockId) {
-  const mapping = {
-    morning: "M",
-    midday: "Mid",
-    after_school: "AS",
-  };
-  return mapping[blockId] || blockId;
-}
-
-// Check if availability has any data (supports all formats)
+// Check if availability has any data
 function hasAvailabilityData(avail) {
   if (!avail) return false;
-  // New "hours you can teach" format
   if (avail.hours && Object.keys(avail.hours).length > 0) return true;
-  // Legacy unavailable format
-  if (avail.unavailable && Object.keys(avail.unavailable).length > 0) return true;
-  // Legacy blocks format
-  if (avail.blocks && Object.keys(avail.blocks).length > 0) return true;
   return false;
-}
-
-// Format hours for display (new "hours you CAN teach" model)
-function formatHoursChips(hours) {
-  if (!hours || Object.keys(hours).length === 0) return null;
-
-  const chips = [];
-  for (const day of WEEKDAYS) {
-    const dayHours = hours[day];
-    if (!dayHours || dayHours.length === 0) {
-      chips.push({ day, status: "off", label: "Off" });
-    } else {
-      // Format time ranges
-      const ranges = dayHours.map((r) => {
-        const start = minutesToTime(timeToMinutes(r.start));
-        const end = minutesToTime(timeToMinutes(r.end));
-        return `${start}-${end}`;
-      }).join(", ");
-      chips.push({ day, status: "available", label: ranges });
-    }
-  }
-  return chips;
-}
-
-// Format unavailable times for display (legacy format)
-function formatUnavailableChips(unavailable) {
-  if (!unavailable || Object.keys(unavailable).length === 0) return null;
-
-  const chips = [];
-  for (const day of WEEKDAYS) {
-    const dayData = unavailable[day];
-    if (!dayData) {
-      chips.push({ day, status: "available", label: "Free" });
-    } else if (dayData === "all_day") {
-      chips.push({ day, status: "unavailable", label: "Off" });
-    } else if (Array.isArray(dayData) && dayData.length > 0) {
-      // Format time ranges
-      const ranges = dayData.map((r) => {
-        const start = minutesToTime(timeToMinutes(r.start));
-        const end = minutesToTime(timeToMinutes(r.end));
-        return `${start}-${end}`;
-      }).join(", ");
-      chips.push({ day, status: "partial", label: ranges });
-    } else {
-      chips.push({ day, status: "available", label: "Free" });
-    }
-  }
-  return chips.filter((c) => c.status !== "available" || chips.every((x) => x.status === "available"));
-}
-
-// Format availability as compact day chips: "Mon: M, Mid", "Tue: AS" (legacy format)
-function formatAvailabilityChips(blocks) {
-  if (!blocks || Object.keys(blocks).length === 0) return null;
-
-  const chips = [];
-  for (const day of WEEKDAYS) {
-    const dayBlocks = blocks[day];
-    if (dayBlocks && dayBlocks.length > 0) {
-      const blockLabels = dayBlocks.map(getBlockShort).join(", ");
-      chips.push({ day, blocks: blockLabels });
-    }
-  }
-  return chips;
 }
 
 export default function InstructorsList({
@@ -137,17 +59,22 @@ export default function InstructorsList({
   availabilityMap = {},
   assignmentCounts = {},
   initialView = "list",
+  inviteHistory = null,
+  inviteCounts = null,
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [view, setView] = useState(initialView);
   const [availabilityFilters, setAvailabilityFilters] = useState([]);
   const [availabilitySummaryFilter, setAvailabilitySummaryFilter] = useState(null);
   const [sendingReminder, setSendingReminder] = useState(false);
+
+  // Count pending invites (waiting + expired)
+  const pendingInviteCount = (inviteCounts?.waiting || 0) + (inviteCounts?.expired || 0);
 
   // Count instructors by status
   const statusCounts = useMemo(() => {
@@ -243,20 +170,8 @@ export default function InstructorsList({
         }
       }
 
-      // Day/block filters (only in availability view)
+      // Day/block filters (only in availability view) - disabled, needs migration to hours format
       let matchesDayBlock = true;
-      if (view === "availability" && availabilityFilters.length > 0) {
-        const avail = availabilityMap[inst.id];
-        if (!avail || !avail.blocks) {
-          matchesDayBlock = false;
-        } else {
-          matchesDayBlock = availabilityFilters.every((filterId) => {
-            const [day, blockId] = filterId.split("-");
-            const dayBlocks = avail.blocks[day] || [];
-            return dayBlocks.includes(blockId);
-          });
-        }
-      }
 
       return matchesSearch && matchesStatus && matchesSummary && matchesDayBlock;
     });
@@ -295,20 +210,18 @@ export default function InstructorsList({
     router.push(`/admin/instructors/${id}#availability`);
   };
 
-  const handleOpenAddModal = () => {
-    setAddModalOpen(true);
+  const handleOpenAddPanel = () => {
+    setAddPanelOpen(true);
   };
 
-  const handleCloseAddModal = () => {
-    setAddModalOpen(false);
+  const handleCloseAddPanel = () => {
+    setAddPanelOpen(false);
   };
 
-  const handleInstructorAdded = (profileId) => {
-    setAddModalOpen(false);
-    router.refresh();
-    if (profileId) {
-      router.push(`/admin/instructors/${profileId}`);
-    }
+  const handleInviteClick = async (e, instructor) => {
+    e.stopPropagation();
+    // Navigate to person's page scrolled to invite card
+    router.push(`/admin/instructors/${instructor.id}#invite`);
   };
 
   const handleSummaryChipClick = (filterType) => {
@@ -340,12 +253,13 @@ export default function InstructorsList({
 
     filteredInstructors.forEach((inst) => {
       const avail = availabilityMap[inst.id];
-      const blocks = avail?.blocks || {};
+      const hours = avail?.hours || {};
       const currentClasses = assignmentCounts[inst.id] || 0;
 
       const dayValues = WEEKDAYS.map((day) => {
-        const dayBlocks = blocks[day] || [];
-        return dayBlocks.map(getBlockShort).join(", ");
+        const dayHours = hours[day] || [];
+        if (dayHours.length === 0) return "Off";
+        return dayHours.map((r) => `${r.start}-${r.end}`).join(", ");
       });
 
       rows.push([
@@ -387,6 +301,16 @@ export default function InstructorsList({
         >
           Availability
         </button>
+        <button
+          type="button"
+          className={`${styles.viewBtn} ${view === "invites" ? styles.viewBtnActive : ""}`}
+          onClick={() => handleViewChange("invites")}
+        >
+          Invites
+          {pendingInviteCount > 0 && (
+            <span className={styles.inviteBadge}>{pendingInviteCount}</span>
+          )}
+        </button>
       </div>
 
       <div className={styles.controlsRow}>
@@ -414,7 +338,7 @@ export default function InstructorsList({
             {[
               ["all", "All"],
               ["active", "Active"],
-              ["pending", "Pending"],
+              ["pending", "Not signed up"],
               ["archived", "Archived"],
             ].map(([status, label]) => (
               <button
@@ -433,12 +357,12 @@ export default function InstructorsList({
           <button
             type="button"
             className={styles.addBtn}
-            onClick={handleOpenAddModal}
+            onClick={handleOpenAddPanel}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M12 5v14M5 12h14" />
             </svg>
-            Add instructor
+            Add person
           </button>
           <a
             href="/our-team"
@@ -453,6 +377,11 @@ export default function InstructorsList({
           </a>
         </div>
       </div>
+
+      {/* Invites View */}
+      {view === "invites" && inviteHistory && (
+        <InvitesView invites={inviteHistory} counts={inviteCounts} />
+      )}
 
       {/* Availability View Controls */}
       {view === "availability" && (
@@ -531,28 +460,38 @@ export default function InstructorsList({
       {view === "list" && (
         <div className={styles.listCard}>
           <div className={styles.listHead}>
-            <span>Instructor</span>
+            <span>Person</span>
             <span>Availability</span>
-            <span>Contact</span>
+            <span>Account</span>
             <span>Status</span>
           </div>
           <div className={styles.listBody}>
             {filteredInstructors.length === 0 ? (
-              <div className={styles.emptyRow}>
-                <p>No instructors found.</p>
+              <div className={styles.emptyState}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" />
+                  <circle cx="9" cy="7" r="4" />
+                  <path d="M23 21v-2a4 4 0 00-3-3.87" />
+                  <path d="M16 3.13a4 4 0 010 7.75" />
+                </svg>
+                <p>No people found</p>
+                <button
+                  type="button"
+                  className={styles.addBtn}
+                  onClick={handleOpenAddPanel}
+                  style={{ marginTop: 16 }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  Add person
+                </button>
               </div>
             ) : (
               filteredInstructors.map((instructor) => {
                 const avail = availabilityMap[instructor.id];
                 const hasAvailability = hasAvailabilityData(avail);
-                // Use hours format if available, otherwise fall back to legacy formats
-                const hasHoursFormat = avail?.hours && Object.keys(avail.hours).length > 0;
-                const hasUnavailableFormat = avail?.unavailable && Object.keys(avail.unavailable).length > 0;
-                const availChips = hasAvailability
-                  ? (hasHoursFormat ? formatHoursChips(avail.hours) : hasUnavailableFormat ? formatUnavailableChips(avail.unavailable) : formatAvailabilityChips(avail.blocks))
-                  : null;
-                // Get compact summary for new format
-                const hoursCompact = hasHoursFormat ? formatHoursCompact(avail.hours) : null;
+                const hoursCompact = hasAvailability ? formatHoursCompact(avail.hours) : null;
                 const currentClasses = assignmentCounts[instructor.id] || 0;
                 const maxClasses = avail?.max_classes_per_week;
                 const stale = hasAvailability && isStale(avail.updated_at);
@@ -596,29 +535,9 @@ export default function InstructorsList({
                     <div className={styles.availabilityCell}>
                       {hasAvailability ? (
                         <>
-                          {hasHoursFormat ? (
-                            // New hours format - show compact summary
-                            <div className={styles.hoursCompact}>
-                              {hoursCompact}
-                            </div>
-                          ) : (
-                            // Legacy formats - show chips
-                            <div className={styles.availChips}>
-                              {availChips?.slice(0, 3).map((chip) => (
-                                <span
-                                  key={chip.day}
-                                  className={`${styles.availChip} ${chip.status === "unavailable" || chip.status === "off" ? styles.availChipOff : chip.status === "partial" ? styles.availChipPartial : ""}`}
-                                >
-                                  {hasUnavailableFormat
-                                    ? `${chip.day}: ${chip.label}`
-                                    : `${chip.day}: ${chip.blocks}`}
-                                </span>
-                              ))}
-                              {availChips && availChips.length > 3 && (
-                                <span className={styles.availChipMore}>+{availChips.length - 3}</span>
-                              )}
-                            </div>
-                          )}
+                          <div className={styles.hoursCompact}>
+                            {hoursCompact}
+                          </div>
                           <div className={styles.availMeta}>
                             <span className={styles.loadText}>
                               {maxClasses != null
@@ -637,36 +556,46 @@ export default function InstructorsList({
                       )}
                     </div>
 
-                    {/* Contact column */}
-                    <div className={styles.contactCell}>
-                      {instructor.email && (
-                        <div className={styles.contactRow}>
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="3" y="5" width="18" height="14" rx="2" />
-                            <path d="M3 7l9 6 9-6" />
-                          </svg>
-                          <span>{instructor.email}</span>
+                    {/* Account column */}
+                    <div className={styles.accountCell}>
+                      {instructor.status === "active" && instructor.hasAccount ? (
+                        <span className={styles.accountText}>
+                          Joined {formatDate(instructor.created_at)}
+                        </span>
+                      ) : instructor.status === "invited" ? (
+                        <div className={styles.accountInvited}>
+                          <span>Invite sent</span>
+                          <button
+                            type="button"
+                            className={styles.copyLinkBtn}
+                            onClick={(e) => handleInviteClick(e, instructor)}
+                          >
+                            View
+                          </button>
                         </div>
-                      )}
-                      {instructor.phone && (
-                        <div className={styles.contactRow}>
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.79 19.79 0 012.12 4.18 2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" />
-                          </svg>
-                          <span>{formatPhone(instructor.phone)}</span>
-                        </div>
-                      )}
-                      {!instructor.email && !instructor.phone && (
-                        <span className={styles.noContact}>-</span>
+                      ) : instructor.status === "not_invited" ? (
+                        <button
+                          type="button"
+                          className={styles.inviteSmallBtn}
+                          onClick={(e) => handleInviteClick(e, instructor)}
+                        >
+                          Invite
+                        </button>
+                      ) : (
+                        <span className={styles.noContact}>—</span>
                       )}
                     </div>
 
                     {/* Status column */}
                     <div className={styles.statusCell}>
-                      <span className={`${styles.statusBadge} ${styles[instructor.status === "not_invited" ? "invited" : instructor.status]}`}>
+                      <span className={`${styles.statusBadge} ${styles[instructor.status]}`}>
                         {instructor.status === "not_invited" ? "Not invited" :
+                         instructor.status === "invited" ? "Invited" :
                          instructor.status.charAt(0).toUpperCase() + instructor.status.slice(1)}
                       </span>
+                      {instructor.role === "admin" && (
+                        <span className={styles.adminBadgeSmall}>Admin</span>
+                      )}
                     </div>
                   </div>
                 );
@@ -711,7 +640,7 @@ export default function InstructorsList({
               {/* Rows */}
               {filteredInstructors.map((instructor) => {
                 const avail = availabilityMap[instructor.id];
-                const blocks = avail?.blocks || {};
+                const hours = avail?.hours || {};
                 const updatedAt = avail?.updated_at;
                 const stale = isStale(updatedAt);
                 const classCount = assignmentCounts[instructor.id] || 0;
@@ -734,8 +663,14 @@ export default function InstructorsList({
                     </div>
 
                     {gridColumns.map((col) => {
-                      const dayBlocks = blocks[col.day] || [];
-                      const isFilled = dayBlocks.includes(col.blockId);
+                      // Check if instructor is available during this block
+                      const dayHours = hours[col.day] || [];
+                      const block = TIME_BLOCKS[col.blockId];
+                      const isFilled = dayHours.some((range) => {
+                        const rangeStart = timeToMinutes(range.start);
+                        const rangeEnd = timeToMinutes(range.end);
+                        return rangeStart <= block.start && rangeEnd >= block.end;
+                      });
                       const isDimmed = availabilityFilters.length > 0 && !availabilityFilters.includes(col.id);
 
                       return (
@@ -772,21 +707,11 @@ export default function InstructorsList({
         </div>
       )}
 
-      {/* Add Instructor Modal */}
-      {addModalOpen && (
-        <AddInstructorModal
-          onClose={handleCloseAddModal}
-          onSuccess={handleInstructorAdded}
-        />
-      )}
-
-      {/* Scrim */}
-      {addModalOpen && (
-        <div
-          className={styles.scrim}
-          onClick={handleCloseAddModal}
-        />
-      )}
+      {/* Add Person Panel */}
+      <AddPersonPanel
+        open={addPanelOpen}
+        onClose={handleCloseAddPanel}
+      />
     </div>
   );
 }

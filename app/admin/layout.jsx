@@ -6,6 +6,7 @@ import { getAdminInbox } from "@/lib/admin/inbox";
 import { getPeriodsNeedingApprovalCount } from "@/lib/payroll/compute";
 import { getNewApplicationsCount } from "@/lib/admin/applications";
 import Sidebar from "./components/Sidebar";
+import { ToastProvider } from "./components/Toast";
 import styles from "./layout.module.css";
 
 export const metadata = {
@@ -72,11 +73,13 @@ export default async function AdminLayout({ children }) {
   }
 
   return (
-    <div className={styles.layout}>
-      <Sidebar profile={profile} incidentCount={incidentCount} inboxCount={inboxCount} payrollCount={payrollCount} applicationsCount={applicationsCount} />
-      <main className={styles.main}>
-        {children}
-      </main>
-    </div>
+    <ToastProvider>
+      <div className={styles.layout}>
+        <Sidebar profile={profile} incidentCount={incidentCount} inboxCount={inboxCount} payrollCount={payrollCount} applicationsCount={applicationsCount} />
+        <main className={styles.main}>
+          {children}
+        </main>
+      </div>
+    </ToastProvider>
   );
 }

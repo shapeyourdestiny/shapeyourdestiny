@@ -23,7 +23,7 @@ export async function POST(request) {
 
   const { data: fullData, error: fullError } = await adminClient
     .from("invite_codes")
-    .select("id, role, used_by, profile_id, expires_at")
+    .select("id, role, used_by, profile_id, expires_at, canceled_at")
     .eq("code", inviteCode.trim())
     .maybeSingle();
 
@@ -53,6 +53,11 @@ export async function POST(request) {
 
   if (inviteData.used_by) {
     return Response.json({ error: "This invite code has already been used" }, { status: 400 });
+  }
+
+  // Check if canceled
+  if (inviteData.canceled_at) {
+    return Response.json({ error: "This invite code has been canceled" }, { status: 400 });
   }
 
   // Check expiry if set (column may not exist in older schema)
@@ -130,10 +135,13 @@ export async function POST(request) {
     }
   }
 
-  // 4. Mark invite code as used
+  // 4. Mark invite code as used with timestamp
   await adminClient
     .from("invite_codes")
-    .update({ used_by: userId })
+    .update({
+      used_by: userId,
+      used_at: new Date().toISOString(),
+    })
     .eq("id", inviteData.id);
 
   // 5. Revalidate staff page cache

@@ -82,6 +82,12 @@ button { font-family: inherit; }
 
 /* ===== SHARED UTILITY CLASSES ===== */
 
+/* Tabular numbers for numeric data alignment */
+.num {
+  font-family: var(--font-nunito), 'Nunito', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Modal overlay base */
 .modalOverlay {
   position: fixed;

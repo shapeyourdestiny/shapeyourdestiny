@@ -37,6 +37,22 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
+.inviteBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  background: var(--orange);
+  border-radius: 999px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 10px;
+  color: #fff;
+  margin-left: 6px;
+}
+
 /* Controls Row */
 .controlsRow {
   display: flex;
@@ -568,6 +584,80 @@
 .statusBadge.archived {
   background: var(--tint-deep);
   color: var(--ink-soft);
+}
+
+.statusBadge.not_invited {
+  background: var(--tint);
+  color: var(--ink-soft);
+}
+
+.adminBadgeSmall {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 2px 6px;
+  background: rgba(216, 174, 75, 0.15);
+  border-radius: 999px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 9px;
+  color: #D8AE4B;
+  text-transform: uppercase;
+}
+
+/* Account Cell */
+.accountCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+}
+
+.accountText {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.accountInvited {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.copyLinkBtn {
+  padding: 4px 8px;
+  background: var(--tint);
+  border: none;
+  border-radius: 6px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--navy);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.copyLinkBtn:hover {
+  background: var(--tint-deep);
+}
+
+.inviteSmallBtn {
+  padding: 6px 12px;
+  background: var(--navy);
+  border: none;
+  border-radius: 6px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 11px;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  width: fit-content;
+}
+
+.inviteSmallBtn:hover {
+  background: var(--navy-deep);
 }
 
 /* Grid Container */

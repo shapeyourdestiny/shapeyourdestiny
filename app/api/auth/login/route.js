@@ -97,7 +97,7 @@ export async function POST(request) {
     const role = profile?.role || "instructor";
 
     // Determine redirect URL
-    let redirectUrl = role === "admin" ? "/admin/dashboard" : "/instructor/dashboard";
+    let redirectUrl = role === "admin" ? "/admin/inbox" : "/instructor/dashboard";
 
     // Use next parameter if provided and valid (must be a relative path starting with /)
     if (next && typeof next === "string" && next.startsWith("/") && !next.startsWith("//")) {
