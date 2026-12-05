@@ -14,7 +14,6 @@ export default function AddPersonPanel({ open, onClose }) {
   const [role, setRole] = useState("instructor");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
   const [title, setTitle] = useState("");
   const [inviteOption, setInviteOption] = useState("now"); // "now" or "later"
   const [saving, setSaving] = useState(false);
@@ -35,7 +34,6 @@ export default function AddPersonPanel({ open, onClose }) {
     setRole("instructor");
     setFullName("");
     setEmail("");
-    setDisplayName("");
     setTitle("");
     setInviteOption("now");
     setError(null);
@@ -63,7 +61,6 @@ export default function AddPersonPanel({ open, onClose }) {
 
       const result = await createUnlinkedInstructorAction({
         fullName,
-        displayName: displayName || null,
         title: title || null,
         staffSection: role === "admin" ? "leadership" : "instructor",
         role,
@@ -177,19 +174,6 @@ export default function AddPersonPanel({ open, onClose }) {
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Lead Instructor"
         />
-      </div>
-
-      {/* Display Name */}
-      <div className={styles.field}>
-        <label className={styles.label}>Display name</label>
-        <input
-          type="text"
-          className={styles.input}
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          placeholder="Coach John (optional)"
-        />
-        <p className={styles.hint}>Shown on staff page instead of full name</p>
       </div>
 
       {/* Invite Options */}
