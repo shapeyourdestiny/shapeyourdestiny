@@ -245,6 +245,89 @@
   border-color: currentColor;
 }
 
+/* Legend Row */
+.legendRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--paper);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(20, 44, 107, 0.06);
+}
+
+.legendItems {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.legendLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.legendSwatch {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.swatchCanTeach {
+  background: var(--teal);
+  opacity: 0.6;
+}
+
+.swatchTeaching {
+  background: var(--navy);
+}
+
+.swatchDraft {
+  background: transparent;
+  border: 2px dashed var(--navy);
+  box-sizing: border-box;
+}
+
+.swatchNotAvailable {
+  background: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 0, 0, 0.12) 2px,
+    rgba(0, 0, 0, 0.12) 4px
+  );
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.askUpdateBtn {
+  padding: 8px 14px;
+  background: var(--tint);
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 8px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.askUpdateBtn:hover:not(:disabled) {
+  background: var(--tint-deep);
+  border-color: var(--ink-soft);
+}
+
+.askUpdateBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Block Filters */
 .blockFilters {
   display: flex;

@@ -83,13 +83,11 @@ export default function InstructorsList({
   const [statusFilter, setStatusFilter] = useState("all");
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [view, setView] = useState(initialView);
-  const [availabilitySummaryFilter, setAvailabilitySummaryFilter] = useState(null);
   const [sendingReminder, setSendingReminder] = useState(false);
 
   // Scheduling board state
   const [drafts, setDrafts] = useState(initialDrafts);
   const [selectedClass, setSelectedClass] = useState(null);
-  const [selectedDay, setSelectedDay] = useState("Mon");
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const [unassignable, setUnassignable] = useState([]);
@@ -154,23 +152,9 @@ export default function InstructorsList({
         matchesStatus = inst.status === "invited" || inst.status === "not_invited";
       }
 
-      let matchesSummary = true;
-      if (availabilitySummaryFilter) {
-        const avail = availabilityMap[inst.id];
-        const hasAvailability = hasAvailabilityData(avail);
-
-        if (availabilitySummaryFilter === "set") {
-          matchesSummary = hasAvailability;
-        } else if (availabilitySummaryFilter === "notSet") {
-          matchesSummary = !hasAvailability;
-        } else if (availabilitySummaryFilter === "stale") {
-          matchesSummary = hasAvailability && isStale(avail.updated_at);
-        }
-      }
-
-      return matchesSearch && matchesStatus && matchesSummary;
+      return matchesSearch && matchesStatus;
     });
-  }, [instructors, searchQuery, statusFilter, availabilitySummaryFilter, availabilityMap]);
+  }, [instructors, searchQuery, statusFilter]);
 
   const handleViewChange = useCallback((newView) => {
     setView(newView);
@@ -188,14 +172,6 @@ export default function InstructorsList({
     router.push(`/admin/instructors/${id}#availability`);
   };
 
-  const handleSummaryChipClick = (filterType) => {
-    if (availabilitySummaryFilter === filterType) {
-      setAvailabilitySummaryFilter(null);
-    } else {
-      setAvailabilitySummaryFilter(filterType);
-    }
-  };
-
   const handleAskEveryone = async () => {
     if (!confirm("Send a reminder to all instructors to update their availability?")) {
       return;
@@ -210,7 +186,7 @@ export default function InstructorsList({
     }
   };
 
-  const handleExportCSV = () => {
+  const _handleExportCSV = () => {
     const rows = [
       ["Name", "Email", "Mon", "Tue", "Wed", "Thu", "Fri", "Max Classes", "Current Classes", "Note", "Last Updated"],
     ];
@@ -250,10 +226,6 @@ export default function InstructorsList({
   // Scheduling board handlers
   const handleSelectClass = (cls) => {
     setSelectedClass(cls);
-    // Set day to first day of class
-    if (cls?.days?.length > 0) {
-      setSelectedDay(cls.days[0]);
-    }
   };
 
   const handleAddToDraft = async (classId, slotType, profileId) => {
@@ -467,64 +439,36 @@ export default function InstructorsList({
       {/* Availability View with Scheduling Board */}
       {view === "availability" && (
         <>
-          {/* Summary Chips and Actions */}
-          <div className={styles.summaryChips}>
-            <button
-              type="button"
-              className={`${styles.summaryChip} ${availabilitySummaryFilter === "set" ? styles.summaryChipActive : ""}`}
-              onClick={() => handleSummaryChipClick("set")}
-            >
-              {availabilityStats.set} set
-            </button>
-            <button
-              type="button"
-              className={`${styles.summaryChip} ${styles.summaryChipGray} ${availabilitySummaryFilter === "notSet" ? styles.summaryChipActive : ""}`}
-              onClick={() => handleSummaryChipClick("notSet")}
-            >
-              {availabilityStats.notSet} not set
-            </button>
+          {/* Legend and Actions Row */}
+          <div className={styles.legendRow}>
+            <div className={styles.legendItems}>
+              <span className={styles.legendLabel}>
+                <span className={`${styles.legendSwatch} ${styles.swatchCanTeach}`} />
+                Can teach
+              </span>
+              <span className={styles.legendLabel}>
+                <span className={`${styles.legendSwatch} ${styles.swatchTeaching}`} />
+                Teaching
+              </span>
+              <span className={styles.legendLabel}>
+                <span className={`${styles.legendSwatch} ${styles.swatchDraft}`} />
+                In draft
+              </span>
+              <span className={styles.legendLabel}>
+                <span className={`${styles.legendSwatch} ${styles.swatchNotAvailable}`} />
+                Not available
+              </span>
+            </div>
             {availabilityStats.stale > 0 && (
               <button
                 type="button"
-                className={`${styles.summaryChip} ${styles.summaryChipAmber} ${availabilitySummaryFilter === "stale" ? styles.summaryChipActive : ""}`}
-                onClick={() => handleSummaryChipClick("stale")}
+                className={styles.askUpdateBtn}
+                onClick={handleAskEveryone}
+                disabled={sendingReminder}
               >
-                {availabilityStats.stale} older than 90 days
+                {sendingReminder ? "Sending..." : `Ask ${availabilityStats.stale} to update`}
               </button>
             )}
-          </div>
-
-          {/* Action Buttons */}
-          <div className={styles.availabilityActions}>
-            <button
-              type="button"
-              className={styles.actionButton}
-              onClick={handleSuggestPlan}
-              disabled={classesNeedingInstructors.length === 0}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-                <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-              </svg>
-              Suggest plan
-            </button>
-            <button
-              type="button"
-              className={styles.actionButton}
-              onClick={handleAskEveryone}
-              disabled={sendingReminder}
-            >
-              {sendingReminder ? "Sending..." : "Ask everyone to update"}
-            </button>
-            <button
-              type="button"
-              className={styles.actionButton}
-              onClick={handleExportCSV}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="14" height="14">
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
-              </svg>
-              Export CSV
-            </button>
           </div>
 
           {/* Class Panel */}
@@ -536,23 +480,8 @@ export default function InstructorsList({
               drafts={drafts}
               selectedClassId={selectedClass?.id}
               onSelectClass={handleSelectClass}
+              onSuggestPlan={handleSuggestPlan}
             />
-          )}
-
-          {/* Day Tabs (mobile) */}
-          {selectedClass && (
-            <div className={styles.dayTabs}>
-              {(selectedClass.days || WEEKDAYS).map((day) => (
-                <button
-                  key={day}
-                  type="button"
-                  className={`${styles.dayTab} ${selectedDay === day ? styles.dayTabActive : ""}`}
-                  onClick={() => setSelectedDay(day)}
-                >
-                  {day}
-                </button>
-              ))}
-            </div>
           )}
 
           {/* Scheduling Board */}
@@ -562,9 +491,9 @@ export default function InstructorsList({
             assignmentCounts={assignmentCounts}
             allClasses={allClasses}
             selectedClass={selectedClass}
-            selectedDay={selectedDay}
             drafts={drafts}
             onAddToDraft={handleAddToDraft}
+            onClearSelection={() => setSelectedClass(null)}
           />
         </>
       )}
