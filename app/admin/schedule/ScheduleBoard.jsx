@@ -130,8 +130,8 @@ export default function ScheduleBoard({ initialData }) {
     try {
       const res = await fetch("/api/admin/schedule");
       if (res.ok) {
-        const newData = await res.json();
-        setData(newData);
+        const { scheduleData } = await res.json();
+        setData(scheduleData);
       }
     } catch (err) {
       console.error("Failed to refresh data:", err);

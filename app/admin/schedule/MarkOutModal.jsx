@@ -90,7 +90,7 @@ export default function MarkOutModal({
     if (!selectedInstructor) return [];
 
     const classes = [];
-    data.districts.forEach(district => {
+    (data.districts || []).forEach(district => {
       district.schools?.forEach(school => {
         school.classes?.forEach(cls => {
           const assignment = cls.assignments?.find(
@@ -247,7 +247,7 @@ export default function MarkOutModal({
     // Get all classes this instructor teaches
     let teachesAt = null;
 
-    data.districts.forEach(district => {
+    (data.districts || []).forEach(district => {
       district.schools?.forEach(school => {
         school.classes?.forEach(cls => {
           const isAssigned = cls.assignments?.some(
