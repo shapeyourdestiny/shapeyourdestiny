@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import styles from "./SchedulingBoard.module.css";
 import { DAY_START, DAY_END, timeToMinutes } from "@/lib/availability/blocks";
 import { fitsClass } from "@/lib/availability/match";
 import { checkConflicts } from "@/lib/availability/conflicts";
 import { buildExistingAssignments, calculateWeeklyLoad } from "@/lib/availability/plan";
-import { parseTimeToMinutes, getTimeForDay, getEndTimeForDay } from "@/lib/schedule/class-times";
+import { getClassWindow, formatMinutesToTime } from "@/lib/schedule/class-times";
+import { getClassDateRange, formatDateRange, getWeekWindow, classOverlapsWindow } from "@/lib/schedule/date-range";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
@@ -55,21 +56,15 @@ function getWidthPercent(startMin, endMin) {
 }
 
 /**
- * Calculate class time segment for the timeline
+ * Calculate class time segment for the timeline.
+ * Uses getClassWindow to properly handle missing end times.
  */
 function getClassSegment(classRow, day) {
-  const startTime = getTimeForDay(classRow, day) || classRow.time;
-  const endTime = getEndTimeForDay(classRow, day) || classRow.end_time;
+  const window = getClassWindow(classRow, day);
+  if (!window) return null;
 
-  if (!startTime) return null;
-
-  const startMin = parseTimeToMinutes(startTime);
-  const endMin = endTime ? parseTimeToMinutes(endTime) : startMin + 60;
-
-  if (startMin == null) return null;
-
-  const clampedStart = Math.max(startMin, TIMELINE_START);
-  const clampedEnd = Math.min(endMin, TIMELINE_END);
+  const clampedStart = Math.max(window.start, TIMELINE_START);
+  const clampedEnd = Math.min(window.end, TIMELINE_END);
 
   if (clampedEnd <= clampedStart) return null;
 
@@ -78,6 +73,8 @@ function getClassSegment(classRow, day) {
     width: getWidthPercent(clampedStart, clampedEnd),
     startMin: clampedStart,
     endMin: clampedEnd,
+    startTime: window.startTime,
+    endTime: window.endTime,
   };
 }
 
@@ -107,23 +104,20 @@ function getAvailabilitySegments(hours, day) {
 }
 
 /**
- * Check if a class is currently active (not ended)
+ * Get teaching segments for the timeline (existing assignments).
+ * Filters to only show classes that overlap with the given date window.
+ *
+ * @param {string} instructorId
+ * @param {Array} allClasses
+ * @param {string} day
+ * @param {{ start: string, end: string }} dateWindow - Date window to filter by
  */
-function isClassActive(cls) {
-  if (!cls.end_date) return true; // No end date = ongoing
-  const today = new Date().toISOString().split('T')[0];
-  return cls.end_date >= today;
-}
-
-/**
- * Get teaching segments for the timeline (existing assignments)
- */
-function getTeachingSegments(instructorId, allClasses, day) {
+function getTeachingSegments(instructorId, allClasses, day, dateWindow) {
   const segments = [];
 
   for (const cls of allClasses) {
-    // Skip classes that have ended
-    if (!isClassActive(cls)) continue;
+    // Skip classes that don't overlap the date window
+    if (dateWindow && !classOverlapsWindow(cls, dateWindow)) continue;
 
     const isAssigned = cls.assignments?.some(
       (a) => a.profile?.id === instructorId
@@ -145,9 +139,16 @@ function getTeachingSegments(instructorId, allClasses, day) {
 }
 
 /**
- * Get draft segments for the timeline
+ * Get draft segments for the timeline.
+ * Filters to only show drafts for classes that overlap with the given date window.
+ *
+ * @param {string} instructorId
+ * @param {Array} drafts
+ * @param {Object} classMap
+ * @param {string} day
+ * @param {{ start: string, end: string }} dateWindow - Date window to filter by
  */
-function getDraftSegments(instructorId, drafts, classMap, day) {
+function getDraftSegments(instructorId, drafts, classMap, day, dateWindow) {
   const segments = [];
 
   for (const draft of drafts) {
@@ -155,6 +156,9 @@ function getDraftSegments(instructorId, drafts, classMap, day) {
 
     const cls = classMap[draft.class_id];
     if (!cls || !cls.days?.includes(day)) continue;
+
+    // Skip classes that don't overlap the date window
+    if (dateWindow && !classOverlapsWindow(cls, dateWindow)) continue;
 
     const segment = getClassSegment(cls, day);
     if (segment) {
@@ -199,17 +203,106 @@ export default function SchedulingBoard({
   onAddToDraft,
   onClearSelection,
 }) {
-  // Build class map for quick lookup
+  // Week picker state (used when no class is selected)
+  const [weekDate, setWeekDate] = useState(() => new Date().toISOString().split("T")[0]);
+
+  // Get today's date for filtering ended classes
+  const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+
+  // Filter out classes that have definitely ended (end date before today)
+  // This prevents old semester classes from showing as conflicts
+  const activeClasses = useMemo(() => {
+    return allClasses.filter((cls) => {
+      // If class has an explicit end_date, check if it's passed
+      if (cls.end_date) {
+        return cls.end_date >= today;
+      }
+
+      // If no end_date, compute it and check
+      const range = getClassDateRange(cls);
+      if (range && range.end < today) {
+        return false; // Computed end date is in the past
+      }
+
+      // Extra safety: if started more than 4 months ago with no end info, filter out
+      if (cls.start_date) {
+        const startDate = new Date(cls.start_date + "T00:00:00");
+        const todayDate = new Date(today + "T00:00:00");
+        const monthsAgo = (todayDate - startDate) / (1000 * 60 * 60 * 24 * 30);
+        if (monthsAgo > 4) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [allClasses, today]);
+
+  // Build class map for quick lookup (from active classes only)
   const classMap = useMemo(() => {
     const map = {};
-    for (const cls of allClasses) {
+    for (const cls of activeClasses) {
       map[cls.id] = cls;
     }
     return map;
-  }, [allClasses]);
+  }, [activeClasses]);
 
   // Get selected class days (which columns to highlight)
   const selectedDays = selectedClass?.days || [];
+
+  // Calculate the date window for filtering
+  const dateWindow = useMemo(() => {
+    if (selectedClass) {
+      // Use the selected class's date range
+      return getClassDateRange(selectedClass);
+    } else {
+      // Use the week containing weekDate
+      return getWeekWindow(weekDate);
+    }
+  }, [selectedClass, weekDate]);
+
+  // Format date window for display
+  const dateWindowDisplay = dateWindow ? formatDateRange(dateWindow) : "";
+
+  // Filter classes by date window (from already-filtered active classes)
+  // Exclude classes that ended before the window or started way before it
+  const filteredClasses = useMemo(() => {
+    if (!dateWindow) return activeClasses;
+
+    const windowStart = dateWindow.start;
+
+    return activeClasses.filter((cls) => {
+      // If class has an end_date that's before the window starts, exclude it
+      // (it already ended before this class begins)
+      if (cls.end_date && cls.end_date < windowStart) {
+        return false;
+      }
+
+      // For classes without end_date, use the date range computation
+      const classRange = getClassDateRange(cls);
+      if (classRange && classRange.end < windowStart) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [activeClasses, dateWindow]);
+
+  // Filter assignment counts to only count classes in the date window
+  const filteredAssignmentCounts = useMemo(() => {
+    if (!dateWindow) return assignmentCounts;
+
+    const counts = {};
+    for (const cls of filteredClasses) {
+      for (const assignment of cls.assignments || []) {
+        const profileId = assignment.profile?.id;
+        if (profileId) {
+          const days = cls.days?.length || 1;
+          counts[profileId] = (counts[profileId] || 0) + days;
+        }
+      }
+    }
+    return counts;
+  }, [filteredClasses, dateWindow, assignmentCounts]);
 
   // Group instructors by fit status
   const groups = useMemo(() => {
@@ -247,18 +340,23 @@ export default function SchedulingBoard({
         continue;
       }
 
-      // Check for conflicts
+      // Check for conflicts - only against classes in the same date window
       const existingAssignments = buildExistingAssignments(
         instructor.id,
-        allClasses,
-        drafts.map((d) => ({
-          classId: d.class_id,
-          profileId: d.profile_id,
-          classDays: classMap[d.class_id]?.days,
-          classTime: classMap[d.class_id]?.time,
-          classEndTime: classMap[d.class_id]?.end_time,
-          classDayTimes: classMap[d.class_id]?.day_times,
-        }))
+        filteredClasses,
+        drafts.map((d) => {
+          const cls = classMap[d.class_id];
+          // Only include drafts for classes that overlap the window
+          if (dateWindow && cls && !classOverlapsWindow(cls, dateWindow)) return null;
+          return {
+            classId: d.class_id,
+            profileId: d.profile_id,
+            classDays: cls?.days,
+            classTime: cls?.time,
+            classEndTime: cls?.end_time,
+            classDayTimes: cls?.day_times,
+          };
+        }).filter(Boolean)
       );
 
       const conflictResult = checkConflicts(instructor.id, selectedClass, existingAssignments);
@@ -273,19 +371,24 @@ export default function SchedulingBoard({
         continue;
       }
 
-      // Check max classes
+      // Check max classes - only count classes in the date window
       const weeklyLoad = calculateWeeklyLoad(
         instructor.id,
-        assignmentCounts,
-        drafts.map((d) => ({
-          profileId: d.profile_id,
-          classDays: classMap[d.class_id]?.days,
-        }))
+        filteredAssignmentCounts,
+        drafts.map((d) => {
+          const cls = classMap[d.class_id];
+          if (dateWindow && cls && !classOverlapsWindow(cls, dateWindow)) return null;
+          return {
+            profileId: d.profile_id,
+            classDays: cls?.days,
+          };
+        }).filter(Boolean)
       );
-      const maxClasses = availability.max_classes_per_week || 15;
+      const maxClasses = availability.max_classes_per_week;
+      const effectiveMax = maxClasses || 15; // Internal max for checking, but don't display
 
-      if (weeklyLoad >= maxClasses) {
-        notFree.push({ instructor, reason: `At max (${maxClasses})`, badge: "notFree" });
+      if (weeklyLoad >= effectiveMax) {
+        notFree.push({ instructor, reason: `At max (${effectiveMax})`, badge: "notFree" });
         continue;
       }
 
@@ -308,17 +411,17 @@ export default function SchedulingBoard({
     }
 
     return { fits, partlyFits, hasConflict, notFree, notSet };
-  }, [instructors, availabilityMap, selectedClass, allClasses, drafts, classMap, assignmentCounts]);
+  }, [instructors, availabilityMap, selectedClass, filteredClasses, drafts, classMap, filteredAssignmentCounts, dateWindow]);
 
   const renderDayTimeline = (instructor, day) => {
     const availability = availabilityMap[instructor.id];
     const hours = availability?.hours || {};
     const hasHoursForDay = hours[day] && hours[day].length > 0;
 
-    // Get segments for this day
+    // Get segments for this day - filtered by date window
     const availSegments = getAvailabilitySegments(hours, day);
-    const teachingSegments = getTeachingSegments(instructor.id, allClasses, day);
-    const draftSegments = getDraftSegments(instructor.id, drafts, classMap, day);
+    const teachingSegments = getTeachingSegments(instructor.id, filteredClasses, day, dateWindow);
+    const draftSegments = getDraftSegments(instructor.id, drafts, classMap, day, dateWindow);
 
     // Check if this is a selected class day
     const isSelectedDay = selectedDays.includes(day);
@@ -384,15 +487,21 @@ export default function SchedulingBoard({
 
     const weeklyLoad = calculateWeeklyLoad(
       instructor.id,
-      assignmentCounts,
-      drafts.map((d) => ({
-        profileId: d.profile_id,
-        classDays: classMap[d.class_id]?.days,
-      }))
+      filteredAssignmentCounts,
+      drafts.map((d) => {
+        const cls = classMap[d.class_id];
+        if (dateWindow && cls && !classOverlapsWindow(cls, dateWindow)) return null;
+        return {
+          profileId: d.profile_id,
+          classDays: cls?.days,
+        };
+      }).filter(Boolean)
     );
     const maxClasses = availability?.max_classes_per_week;
-    const loadPercent = maxClasses ? Math.min((weeklyLoad / maxClasses) * 100, 100) : 0;
-    const isOverloaded = maxClasses && weeklyLoad >= maxClasses;
+    // Don't show bar or "of X" if no max is set or if it's 0
+    const hasMax = maxClasses && maxClasses > 0;
+    const loadPercent = hasMax ? Math.min((weeklyLoad / maxClasses) * 100, 100) : 0;
+    const isOverloaded = hasMax && weeklyLoad >= maxClasses;
 
     const canAdd = groupType === "fits" || groupType === "partlyFits";
     const isAlreadyDrafted = selectedClass && drafts.some(
@@ -469,9 +578,9 @@ export default function SchedulingBoard({
         {/* This Week column */}
         <div className={styles.weekCol}>
           <span className={styles.loadText}>
-            {weeklyLoad} of {maxClasses || "∞"}
+            {weeklyLoad}{hasMax ? ` of ${maxClasses}` : " · no max"}
           </span>
-          {maxClasses && (
+          {hasMax && (
             <div className={styles.loadBar}>
               <div
                 className={`${styles.loadFill} ${isOverloaded ? styles.loadOverloaded : ""}`}
@@ -520,10 +629,28 @@ export default function SchedulingBoard({
     );
   };
 
-  // Format selected class display
-  const selectedClassDisplay = selectedClass
-    ? `${selectedClass.schoolName} · ${selectedClass.program || "Wellness"} · ${selectedClass.days?.join(", ")} ${formatTime(selectedClass.time)}${selectedClass.end_time ? ` to ${formatTime(selectedClass.end_time)}` : ""}`
-    : null;
+  // Format selected class display with computed end time
+  const selectedClassDisplay = useMemo(() => {
+    if (!selectedClass) return null;
+
+    // Get computed end time if not explicitly set
+    let endTimeDisplay = "";
+    if (selectedClass.end_time) {
+      endTimeDisplay = ` to ${formatTime(selectedClass.end_time)}`;
+    } else if (selectedClass.days?.length > 0) {
+      // Try to compute from first day
+      const window = getClassWindow(selectedClass, selectedClass.days[0]);
+      if (window?.endTime) {
+        endTimeDisplay = ` to ${formatTime(window.endTime)}`;
+      }
+    }
+
+    const daysStr = selectedClass.days?.join(", ") || "";
+    const timeStr = `${formatTime(selectedClass.time)}${endTimeDisplay}`;
+    const dateRangeStr = dateWindowDisplay ? ` · ${dateWindowDisplay}` : "";
+
+    return `${selectedClass.schoolName} · ${selectedClass.program || "Wellness"} · ${daysStr} ${timeStr}${dateRangeStr}`;
+  }, [selectedClass, dateWindowDisplay]);
 
   return (
     <div className={styles.board}>
@@ -536,7 +663,18 @@ export default function SchedulingBoard({
               <span className={styles.contextClass}>{selectedClassDisplay}</span>
             </>
           ) : (
-            <span className={styles.contextLabel}>Select a class above to check instructor fit</span>
+            <>
+              <span className={styles.contextLabel}>Select a class above to check fit, or</span>
+              <label className={styles.weekPicker}>
+                <span>Week of</span>
+                <input
+                  type="date"
+                  value={weekDate}
+                  onChange={(e) => setWeekDate(e.target.value)}
+                  className={styles.weekInput}
+                />
+              </label>
+            </>
           )}
         </div>
         <div className={styles.contextRight}>
