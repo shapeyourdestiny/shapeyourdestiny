@@ -16,8 +16,6 @@ export default function AddPersonPanel({ open, onClose }) {
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [title, setTitle] = useState("");
-  const [bio, setBio] = useState("");
-  const [showOnStaffPage, setShowOnStaffPage] = useState(false);
   const [inviteOption, setInviteOption] = useState("now"); // "now" or "later"
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -39,8 +37,6 @@ export default function AddPersonPanel({ open, onClose }) {
     setEmail("");
     setDisplayName("");
     setTitle("");
-    setBio("");
-    setShowOnStaffPage(false);
     setInviteOption("now");
     setError(null);
     setLastOpen(true);
@@ -69,9 +65,7 @@ export default function AddPersonPanel({ open, onClose }) {
         fullName,
         displayName: displayName || null,
         title: title || null,
-        bio: bio || null,
         staffSection: role === "admin" ? "leadership" : "instructor",
-        showOnStaffPage,
         role,
         email: email || null,
         sendInvite: shouldSendInvite,
@@ -196,37 +190,6 @@ export default function AddPersonPanel({ open, onClose }) {
           placeholder="Coach John (optional)"
         />
         <p className={styles.hint}>Shown on staff page instead of full name</p>
-      </div>
-
-      {/* Bio */}
-      <div className={styles.field}>
-        <label className={styles.label}>Short bio</label>
-        <textarea
-          className={styles.textarea}
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          placeholder="A few words about them..."
-          rows={3}
-          maxLength={280}
-        />
-        <div className={styles.hintRow}>
-          <span className={styles.hint}>They can edit this after they sign up.</span>
-          <span className={styles.charCount}>{bio.length}/280</span>
-        </div>
-      </div>
-
-      {/* Show on Staff Page */}
-      <div className={styles.field}>
-        <label className={styles.toggle}>
-          <input
-            type="checkbox"
-            checked={showOnStaffPage}
-            onChange={(e) => setShowOnStaffPage(e.target.checked)}
-          />
-          <span className={styles.toggleSwitch} />
-          <span>Show on staff page</span>
-        </label>
-        <p className={styles.hint}>Get their OK before posting them publicly.</p>
       </div>
 
       {/* Invite Options */}
