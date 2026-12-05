@@ -663,13 +663,13 @@ export default function InstructorsList({
                     </div>
 
                     {gridColumns.map((col) => {
-                      // Check if instructor is available during this block
+                      // Check if instructor is available during this block (any overlap)
                       const dayHours = hours[col.day] || [];
                       const block = TIME_BLOCKS[col.blockId];
                       const isFilled = dayHours.some((range) => {
                         const rangeStart = timeToMinutes(range.start);
                         const rangeEnd = timeToMinutes(range.end);
-                        return rangeStart <= block.start && rangeEnd >= block.end;
+                        return rangeStart < block.end && rangeEnd > block.start;
                       });
                       const isDimmed = availabilityFilters.length > 0 && !availabilityFilters.includes(col.id);
 
