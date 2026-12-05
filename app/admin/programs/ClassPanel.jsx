@@ -154,8 +154,6 @@ export default function ClassPanel({
   const [endTime, setEndTime] = useState(initialEndTime);
   const [startDate, setStartDate] = useState(existingClass?.start_date || "");
   const [endDate, setEndDate] = useState(initialEndDate);
-  const [isOngoing, setIsOngoing] = useState(!existingClass?.target_sessions);
-  const [isReviewDay, setIsReviewDay] = useState(existingClass?.is_review_day || false);
 
   // Per-day times state
   const [sameTimeEveryDay, setSameTimeEveryDay] = useState(
@@ -194,7 +192,7 @@ export default function ClassPanel({
 
   // Compute session count between start and end date
   const sessionPreview = useMemo(() => {
-    if (!startDate || days.length === 0 || isOngoing) return null;
+    if (!startDate || days.length === 0) return null;
     if (!endDate) return null;
 
     // Filter program off days to only those matching the selected program
@@ -213,7 +211,7 @@ export default function ClassPanel({
     });
 
     return result;
-  }, [startDate, endDate, days, isOngoing, holidays, allProgramOffDays, program, time]);
+  }, [startDate, endDate, days, holidays, allProgramOffDays, program, time]);
 
   // Instructor assignment
   const [showInstructorPicker, setShowInstructorPicker] = useState(null); // 'instructor_1' or 'instructor_2'
@@ -347,14 +345,14 @@ export default function ClassPanel({
       setError("Please enter a start date");
       return;
     }
-    if (!isOngoing && !endDate) {
-      setError("Please select an end date or mark as ongoing");
+    if (!endDate) {
+      setError("Please select an end date");
       return;
     }
 
     // Calculate target sessions from the preview (sessions per day)
     let targetSessions = null;
-    if (!isOngoing && sessionPreview && sessionPreview.occurrences.length > 0) {
+    if (sessionPreview && sessionPreview.occurrences.length > 0) {
       const countsByDay = {};
       sessionPreview.occurrences.forEach(occ => {
         countsByDay[occ.weekday] = (countsByDay[occ.weekday] || 0) + 1;
@@ -384,9 +382,8 @@ export default function ClassPanel({
           endTime: primaryEndTime,
           dayTimes: dayTimesPayload,
           startDate,
-          endDate: isOngoing ? null : endDate,
+          endDate,
           targetSessions,
-          isReviewDay,
           hoursPerDay,
         });
       } else {
@@ -397,9 +394,8 @@ export default function ClassPanel({
           end_time: primaryEndTime,
           day_times: dayTimesPayload,
           start_date: startDate,
-          end_date: isOngoing ? null : endDate,
+          end_date: endDate,
           target_sessions: targetSessions,
-          is_review_day: isReviewDay,
           hours_per_day: hoursPerDay,
         });
       }
@@ -623,62 +619,27 @@ export default function ClassPanel({
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              disabled={isOngoing}
               min={startDate}
             />
           </div>
 
-          {/* Ongoing checkbox */}
-          <div className={styles.toggleField}>
-            <label>
-              <input
-                type="checkbox"
-                checked={isOngoing}
-                onChange={(e) => {
-                  setIsOngoing(e.target.checked);
-                  if (e.target.checked) setEndDate("");
-                }}
-              />
-              <span className={styles.toggleLabel}>Ongoing class (no end date)</span>
-            </label>
-          </div>
-
           {/* Session count preview */}
-          {sessionPreview && sessionPreview.occurrences.length > 0 && !isOngoing && (
+          {sessionPreview && sessionPreview.occurrences.length > 0 && (
             <div className={styles.sessionPreview}>
               <span className={styles.sessionCount}>{sessionPreview.occurrences.length}</span>
               <span className={styles.sessionLabel}>sessions</span>
             </div>
           )}
 
-          {/* Review day toggle */}
-          <div className={styles.toggleField}>
-            <label>
-              <input
-                type="checkbox"
-                checked={isReviewDay}
-                onChange={(e) => setIsReviewDay(e.target.checked)}
-              />
-              <span className={styles.toggleLabel}>This is a review day</span>
-            </label>
-            <span className={styles.hint}>
-              Review days count toward total sessions but may be excluded from curriculum tracking.
-            </span>
-          </div>
-
           {/* Progress info (edit mode only) */}
           {existingClass && progress && (
             <div className={styles.progressSection}>
               <h4>Progress</h4>
               <div className={styles.progressInfo}>
-                {!isOngoing && sessionPreview ? (
+                {sessionPreview ? (
                   <span>
                     {progress.sessionsDone} of {sessionPreview.occurrences.length} sessions completed
                     {endDate && ` · Ends ${endDate}`}
-                  </span>
-                ) : isOngoing ? (
-                  <span>
-                    {progress.sessionsDone} sessions completed · Ongoing
                   </span>
                 ) : (
                   <span>

@@ -46,7 +46,6 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
   const [time, setTime] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [isOngoing, setIsOngoing] = useState(false);
 
   // Per-day times state
   const [sameTimeEveryDay, setSameTimeEveryDay] = useState(true);
@@ -117,28 +116,7 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
 
   // Compute preview - calculate sessions between start and end date
   const preview = useMemo(() => {
-    if (!startDate || selectedDays.length === 0) {
-      return null;
-    }
-
-    if (isOngoing) {
-      // For ongoing, show next 3 months preview
-      const threeMonthsOut = new Date();
-      threeMonthsOut.setMonth(threeMonthsOut.getMonth() + 3);
-      const rangeEnd = `${threeMonthsOut.getFullYear()}-${String(threeMonthsOut.getMonth() + 1).padStart(2, "0")}-${String(threeMonthsOut.getDate()).padStart(2, "0")}`;
-
-      return computeClassOccurrences({
-        startDate,
-        days: selectedDays,
-        targetSessions: null,
-        holidays: applicableHolidays,
-        programOffDays: offDays,
-        classTime: classTimeForPreview,
-        rangeEnd,
-      });
-    }
-
-    if (!endDate) {
+    if (!startDate || selectedDays.length === 0 || !endDate) {
       return null;
     }
 
@@ -152,7 +130,7 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
       classTime: classTimeForPreview,
       rangeEnd: endDate,
     });
-  }, [startDate, endDate, selectedDays, isOngoing, applicableHolidays, offDays, classTimeForPreview]);
+  }, [startDate, endDate, selectedDays, applicableHolidays, offDays, classTimeForPreview]);
 
   // Track previous open state for reset logic
   const [lastOpen, setLastOpen] = useState(open);
@@ -167,7 +145,6 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     setTime("");
     setStartDate("");
     setEndDate("");
-    setIsOngoing(false);
     setSameTimeEveryDay(true);
     setPerDayTimes({});
     setNewOffDayDate("");
@@ -319,15 +296,15 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
       }
     }
 
-    if (!isOngoing && !endDate) {
-      setError("Please select an end date or mark as ongoing");
+    if (!endDate) {
+      setError("Please select an end date");
       return;
     }
 
     // Calculate target sessions from the preview (sessions per day)
     // For fixed-duration classes, we pass the total session count divided by days
     let targetSessions = null;
-    if (!isOngoing && preview && preview.occurrences.length > 0) {
+    if (preview && preview.occurrences.length > 0) {
       // Group sessions by weekday and find the max count per day
       const countsByDay = {};
       preview.occurrences.forEach(occ => {
@@ -535,26 +512,14 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  disabled={isOngoing}
                   min={startDate}
+                  required
                 />
               </div>
             </div>
 
-            <label className={styles.ongoingCheckbox}>
-              <input
-                type="checkbox"
-                checked={isOngoing}
-                onChange={(e) => {
-                  setIsOngoing(e.target.checked);
-                  if (e.target.checked) setEndDate("");
-                }}
-              />
-              <span>Ongoing class (no end date)</span>
-            </label>
-
             {/* Auto-calculated session count */}
-            {preview && preview.occurrences.length > 0 && !isOngoing && (
+            {preview && preview.occurrences.length > 0 && (
               <div className={styles.sessionCount}>
                 <span className={styles.sessionCountNumber}>{preview.occurrences.length}</span>
                 <span className={styles.sessionCountLabel}>sessions</span>
@@ -626,30 +591,21 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
           {preview && preview.occurrences.length > 0 && (
             <div className={styles.preview}>
               <h3>Preview</h3>
-              {isOngoing ? (
-                <p className={styles.previewMain}>
-                  Creates an ongoing class starting <strong>{formatDateFull(startDate)}</strong>.
-                  Holidays and off days will be skipped automatically.
+              <p className={styles.previewMain}>
+                <strong>{preview.occurrences.length} sessions</strong> from{" "}
+                <strong>{formatDateFull(startDate)}</strong> to{" "}
+                <strong>{formatDateFull(endDate)}</strong>
+              </p>
+              {preview.skipped.length > 0 && (
+                <p className={styles.previewSkipped}>
+                  Skipping {preview.skipped.length} date{preview.skipped.length > 1 ? "s" : ""}:{" "}
+                  {preview.skipped.map((s, i) => (
+                    <span key={s.date}>
+                      {i > 0 && ", "}
+                      {formatDateDisplay(s.date)} ({s.reason})
+                    </span>
+                  ))}
                 </p>
-              ) : (
-                <>
-                  <p className={styles.previewMain}>
-                    <strong>{preview.occurrences.length} sessions</strong> from{" "}
-                    <strong>{formatDateFull(startDate)}</strong> to{" "}
-                    <strong>{formatDateFull(endDate)}</strong>
-                  </p>
-                  {preview.skipped.length > 0 && (
-                    <p className={styles.previewSkipped}>
-                      Skipping {preview.skipped.length} date{preview.skipped.length > 1 ? "s" : ""}:{" "}
-                      {preview.skipped.map((s, i) => (
-                        <span key={s.date}>
-                          {i > 0 && ", "}
-                          {formatDateDisplay(s.date)} ({s.reason})
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                </>
               )}
             </div>
           )}
