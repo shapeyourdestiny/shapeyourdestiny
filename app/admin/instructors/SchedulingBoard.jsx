@@ -107,12 +107,24 @@ function getAvailabilitySegments(hours, day) {
 }
 
 /**
+ * Check if a class is currently active (not ended)
+ */
+function isClassActive(cls) {
+  if (!cls.end_date) return true; // No end date = ongoing
+  const today = new Date().toISOString().split('T')[0];
+  return cls.end_date >= today;
+}
+
+/**
  * Get teaching segments for the timeline (existing assignments)
  */
 function getTeachingSegments(instructorId, allClasses, day) {
   const segments = [];
 
   for (const cls of allClasses) {
+    // Skip classes that have ended
+    if (!isClassActive(cls)) continue;
+
     const isAssigned = cls.assignments?.some(
       (a) => a.profile?.id === instructorId
     );
