@@ -65,7 +65,7 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
   // Get schools for selected district
   const schoolsForDistrict = useMemo(() => {
     if (!districtId) return [];
-    const district = data.districts.find((d) => d.id === districtId);
+    const district = (data.districts || []).find((d) => d.id === districtId);
     return district?.schools || [];
   }, [districtId, data.districts]);
 
@@ -405,7 +405,7 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
                   required
                 >
                   <option value="">Select district...</option>
-                  {data.districts.map((d) => (
+                  {(data.districts || []).map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}
                     </option>

@@ -210,7 +210,7 @@ export default function ScheduleBoard({ initialData }) {
   // Get all assigned instructor IDs (for filtering available instructors)
   const assignedInstructorIds = useMemo(() => {
     const ids = new Set();
-    data.districts.forEach((district) => {
+    (data.districts || []).forEach((district) => {
       district.schools?.forEach((school) => {
         school.classes?.forEach((cls) => {
           cls.assignments?.forEach((a) => {
@@ -231,7 +231,7 @@ export default function ScheduleBoard({ initialData }) {
   const getInstructorDistrict = useCallback((instructor) => {
     const districtIds = instructor.district_ids || [];
     if (districtIds.length === 0) return null;
-    return data.districts.find((d) => districtIds.includes(d.id));
+    return (data.districts || []).find((d) => districtIds.includes(d.id));
   }, [data.districts]);
 
   // Week navigation
@@ -375,7 +375,7 @@ export default function ScheduleBoard({ initialData }) {
     const classes = [];
     const dateStr = date ? formatDateKey(date) : null;
 
-    data.districts.forEach((district) => {
+    (data.districts || []).forEach((district) => {
       district.schools?.forEach((school) => {
         school.classes?.forEach((cls) => {
           if (cls.days?.includes(day)) {
@@ -770,7 +770,7 @@ export default function ScheduleBoard({ initialData }) {
                         let school = null;
                         let district = null;
                         if (h.school_id) {
-                          for (const d of data.districts) {
+                          for (const d of (data.districts || [])) {
                             const s = d.schools?.find((s) => s.id === h.school_id);
                             if (s) {
                               school = s;
@@ -779,7 +779,7 @@ export default function ScheduleBoard({ initialData }) {
                             }
                           }
                         } else if (h.district_id) {
-                          district = data.districts.find((d) => d.id === h.district_id);
+                          district = (data.districts || []).find((d) => d.id === h.district_id);
                         }
                         return (
                           <div key={h.id} className={styles.holidayTag}>
@@ -1020,7 +1020,7 @@ export default function ScheduleBoard({ initialData }) {
                     <div className={styles.detailHolidays}>
                       {selectedDayHolidays.map((h) => {
                         const district = h.district_id
-                          ? data.districts.find((d) => d.id === h.district_id)
+                          ? (data.districts || []).find((d) => d.id === h.district_id)
                           : null;
                         return (
                           <div key={h.id} className={styles.detailHolidayItem}>

@@ -4,7 +4,6 @@ import { useState, useMemo } from "react";
 import styles from "./MarkOutModal.module.css";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { createSessionChangesBulkAction } from "@/lib/schedule/actions";
-import { sendSubAssignedEmail } from "@/lib/email";
 
 const REASONS = [
   { value: "vacation", label: "Vacation" },
@@ -353,15 +352,19 @@ export default function MarkOutModal({
           });
         }
 
-        // Send emails to each sub
+        // Send emails to each sub via API
         const emailPromises = Object.entries(sessionsBySub).map(([subId, sessions]) => {
           const subInstructor = data.instructors.find(i => i.id === subId);
           if (!subInstructor?.email) return Promise.resolve();
 
-          return sendSubAssignedEmail({
-            sub: subInstructor,
-            absentInstructor: instructorObj,
-            sessions,
+          return fetch("/api/admin/schedule/send-sub-email", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sub: subInstructor,
+              absentInstructor: instructorObj,
+              sessions,
+            }),
           }).catch(err => {
             console.error(`Failed to send email to ${subInstructor.email}:`, err);
           });
