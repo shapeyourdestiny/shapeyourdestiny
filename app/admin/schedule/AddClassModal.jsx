@@ -290,6 +290,12 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
     return !times.every(t => t === times[0]);
   }, [sameTimeEveryDay, selectedDays, perDayTimes, time]);
 
+  // Filter off days to only show future dates (past ones still affect historical sessions)
+  const futureOffDays = useMemo(() => {
+    const today = new Date().toISOString().split('T')[0];
+    return offDays.filter(od => od.date >= today);
+  }, [offDays]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -568,10 +574,10 @@ export default function AddClassModal({ open, onClose, data, onDataChange }) {
               These dates are skipped for all {PROGRAMS.find((p) => p.value === program)?.label} classes.
             </p>
 
-            {/* Existing off days */}
-            {offDays.length > 0 && (
+            {/* Existing off days - only show future dates */}
+            {futureOffDays.length > 0 && (
               <div className={styles.offDaysList}>
-                {offDays.map((od) => (
+                {futureOffDays.map((od) => (
                   <div key={od.id} className={styles.offDayItem}>
                     <span className={styles.offDayDate}>{formatDateDisplay(od.date)}</span>
                     <span className={styles.offDayReason}>{od.reason}</span>
