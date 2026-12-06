@@ -10,12 +10,18 @@ import {
   deleteDistrictAction,
   deleteSchoolAction,
   deleteClassAction,
+  archiveClassAction,
+  endClassEarlyAction,
+  getClassDeleteImpactAction,
   renameDistrictAction,
   updateDistrictColorAction,
   createHolidayAction,
   deleteHolidayAction,
   addTypicalHolidaysAction,
+  syncBlockInstructorsAction,
 } from "@/lib/schedule/actions";
+import DeleteClassModal from "./DeleteClassModal";
+import { getClassBlocks, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -98,6 +104,11 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
 
   // Confirm modal
   const [confirmModal, setConfirmModal] = useState(null);
+
+  // Delete class modal
+  const [deleteClassModal, setDeleteClassModal] = useState(null);
+  const [deleteClassId, setDeleteClassId] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Day-off impact preview
   const [dayOffPreview, setDayOffPreview] = useState(null);
@@ -242,6 +253,93 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
       })
       .filter((district) => district.schools.length > 0);
   }, [data, progressMap, searchQuery, programFilter, statusFilter]);
+
+  // Open delete class modal
+  const handleOpenDeleteClass = async (cls) => {
+    setDeleteLoading(true);
+    setDeleteClassId(cls.id);
+    try {
+      const impact = await getClassDeleteImpactAction(cls.id);
+      setDeleteClassModal(impact);
+    } catch (err) {
+      showError(err.message || "Failed to check delete impact");
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle class delete
+  const handleDeleteClass = async (notifyInstructors) => {
+    if (!deleteClassId) return;
+    setDeleteLoading(true);
+    try {
+      // Send notification emails if requested
+      if (notifyInstructors && deleteClassModal?.assignedInstructors?.length > 0) {
+        const { sendClassCanceledEmail } = await import("@/lib/email");
+        for (const instructor of deleteClassModal.assignedInstructors) {
+          if (instructor.email) {
+            try {
+              await sendClassCanceledEmail({
+                to: instructor.email,
+                firstName: instructor.name?.split(" ")[0] || "there",
+                schoolName: deleteClassModal.schoolName,
+                program: deleteClassModal.program === "soccer" ? "Soccer" : "Youth Wellness",
+                days: deleteClassModal.days?.join(" & ") || "",
+                time: deleteClassModal.time || "",
+              });
+            } catch (emailErr) {
+              console.error("Failed to send canceled email:", emailErr);
+            }
+          }
+        }
+      }
+
+      await deleteClassAction(deleteClassId);
+      await refreshData();
+      showSaved("Deleted");
+      setDeleteClassModal(null);
+      setDeleteClassId(null);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle end class early
+  const handleEndClass = async (notifyInstructors) => {
+    if (!deleteClassId) return;
+    setDeleteLoading(true);
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      await endClassEarlyAction(deleteClassId, today, notifyInstructors);
+      await refreshData();
+      showSaved("Class ended");
+      setDeleteClassModal(null);
+      setDeleteClassId(null);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle archive class
+  const handleArchiveClass = async () => {
+    if (!deleteClassId) return;
+    setDeleteLoading(true);
+    try {
+      await archiveClassAction(deleteClassId);
+      await refreshData();
+      showSaved("Archived");
+      setDeleteClassModal(null);
+      setDeleteClassId(null);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
 
   // Delete district
   const handleDeleteDistrict = async (district) => {
@@ -526,6 +624,26 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
     }
   };
 
+  // Sync instructors for a back-to-back block
+  const handleSyncBlockInstructors = async (block) => {
+    if (!block?.classIds || block.classIds.length < 2) return;
+
+    setLoading(true);
+    try {
+      const result = await syncBlockInstructorsAction(block.classIds);
+      if (result.error) {
+        showError(result.error);
+      } else {
+        await refreshData();
+        showSaved("Instructors synced");
+      }
+    } catch (err) {
+      showError(err.message || "Failed to sync instructors");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Split holidays into upcoming and past
   const { upcomingHolidays, pastHolidays } = useMemo(() => {
     const upcoming = [];
@@ -702,9 +820,11 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                   onEditSchool={(school) => setSchoolPanel({ mode: "edit", schoolId: school.id, districtId: district.id })}
                   onAddClass={(school) => setClassPanel({ mode: "create", schoolId: school.id, districtId: district.id })}
                   onEditClass={(cls) => setClassPanel({ mode: "edit", classId: cls.id })}
+                  onDeleteClass={handleOpenDeleteClass}
                   onDeleteDistrict={() => handleDeleteDistrict(district)}
                   onRenameDistrict={(newName) => handleRenameDistrict(district, newName)}
                   onChangeColor={(newColor) => handleChangeDistrictColor(district, newColor)}
+                  onSyncBlockInstructors={handleSyncBlockInstructors}
                   statusFilter={statusFilter}
                 />
               ))
@@ -1056,20 +1176,8 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                                 </span>
                                 <button
                                   className={styles.manageDeleteSmall}
-                                  onClick={async () => {
-                                    if (!confirm("Delete this class? This cannot be undone.")) return;
-                                    setLoading(true);
-                                    try {
-                                      await deleteClassAction(cls.id);
-                                      await refreshData();
-                                      showSaved("Deleted");
-                                    } catch (err) {
-                                      showError(err.message);
-                                    } finally {
-                                      setLoading(false);
-                                    }
-                                  }}
-                                  disabled={loading}
+                                  onClick={() => handleOpenDeleteClass(cls)}
+                                  disabled={loading || deleteLoading}
                                 >
                                   Delete
                                 </button>
@@ -1143,6 +1251,21 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
           }}
         />
       )}
+
+      {/* Delete class modal */}
+      {deleteClassModal && (
+        <DeleteClassModal
+          impact={deleteClassModal}
+          loading={deleteLoading}
+          onDelete={handleDeleteClass}
+          onEndClass={handleEndClass}
+          onArchive={handleArchiveClass}
+          onCancel={() => {
+            setDeleteClassModal(null);
+            setDeleteClassId(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1154,9 +1277,11 @@ function DistrictSection({
   onEditSchool,
   onAddClass,
   onEditClass,
+  onDeleteClass,
   onDeleteDistrict,
   onRenameDistrict,
   onChangeColor,
+  onSyncBlockInstructors,
   statusFilter,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -1285,6 +1410,8 @@ function DistrictSection({
             onEditSchool={() => onEditSchool(school)}
             onAddClass={() => onAddClass(school)}
             onEditClass={onEditClass}
+            onDeleteClass={onDeleteClass}
+            onSyncBlockInstructors={onSyncBlockInstructors}
             statusFilter={statusFilter}
           />
         ))}
@@ -1293,10 +1420,116 @@ function DistrictSection({
   );
 }
 
+// Link icon for back-to-back blocks
+function LinkIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/>
+      <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>
+    </svg>
+  );
+}
+
 // School card component
-function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass, statusFilter }) {
+function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass, onDeleteClass, onSyncBlockInstructors, statusFilter }) {
   const hasInstructions = school.instructions?.trim();
   const isEndedView = statusFilter === "ended";
+
+  // Group classes into blocks
+  const blocks = useMemo(() => {
+    const classes = school.classes || [];
+    if (classes.length === 0) return [];
+    return getClassBlocks(classes);
+  }, [school.classes]);
+
+  // Render a single class row (used both standalone and in blocks)
+  const renderClassRow = (cls, isFirst, inBlock = false) => (
+    <div key={cls.id} className={inBlock ? styles.blockClassRow : undefined}>
+      <ClassRow
+        cls={cls}
+        progress={progressMap[cls.id] || {}}
+        onClick={() => onEditClass(cls)}
+        onDelete={() => onDeleteClass(cls)}
+        isFirst={isFirst}
+      />
+    </div>
+  );
+
+  // Render a back-to-back block
+  const renderBlock = (block) => {
+    const daysDisplay = block.days?.[0] || "";
+    const timeRange = formatBlockTimeRange(block);
+
+    // Get instructors from first class (they should all be the same)
+    const firstClass = block.classes[0];
+    const instructor1 = firstClass.assignments?.find((a) => a.slotType === "instructor_1")?.profile;
+    const instructor2 = firstClass.assignments?.find((a) => a.slotType === "instructor_2")?.profile;
+    const hasInstructor = instructor1 || instructor2;
+    const instructorsNeeded = block.instructorsNeeded || 2;
+    const assignedCount = (instructor1 ? 1 : 0) + (instructor2 ? 1 : 0);
+    const needsMore = assignedCount < instructorsNeeded;
+
+    return (
+      <div key={block.id} className={styles.blockWrapper}>
+        {/* Block header */}
+        <div className={styles.blockHeader}>
+          <LinkIcon />
+          <span className={styles.blockHeaderText}>
+            Back to back · same instructors · {daysDisplay} {timeRange}
+          </span>
+          {/* Staffing status */}
+          {needsMore ? (
+            <div className={`${styles.blockHeaderStatus} ${styles.needsInstructor}`}>
+              <span className={styles.alertDot} />
+              Needs {instructorsNeeded - assignedCount} instructor{instructorsNeeded - assignedCount > 1 ? "s" : ""}
+            </div>
+          ) : hasInstructor ? (
+            <div className={styles.blockAvatarStack}>
+              {instructor1 && (
+                <span
+                  className={styles.blockAvatar}
+                  style={{ background: getAvatarColor(instructor1.full_name) }}
+                >
+                  {instructor1.full_name?.charAt(0)}
+                </span>
+              )}
+              {instructor2 && (
+                <span
+                  className={styles.blockAvatar}
+                  style={{ background: getAvatarColor(instructor2.full_name) }}
+                >
+                  {instructor2.full_name?.charAt(0)}
+                </span>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {/* Class rows inside block */}
+        {block.classes.map((cls, idx) => renderClassRow(cls, idx === 0, true))}
+
+        {/* Mismatch warning (if classes have different instructors) */}
+        {!block.allSameInstructors && (
+          <div className={styles.blockMismatchWarning}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 9v4M12 17h.01" />
+              <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+            <span className={styles.blockMismatchText}>Different instructors assigned</span>
+            <button
+              className={styles.blockFixBtn}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSyncBlockInstructors(block);
+              }}
+            >
+              Sync instructors
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className={styles.schoolCard}>
@@ -1330,17 +1563,17 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
         </div>
       </div>
 
-      {/* Class rows */}
+      {/* Class rows - render blocks or standalone classes */}
       <div className={styles.classRows}>
-        {(school.classes || []).map((cls, idx) => (
-          <ClassRow
-            key={cls.id}
-            cls={cls}
-            progress={progressMap[cls.id] || {}}
-            onClick={() => onEditClass(cls)}
-            isFirst={idx === 0}
-          />
-        ))}
+        {blocks.map((block, idx) => {
+          if (block.isBlock) {
+            // Multi-class back-to-back block
+            return renderBlock(block);
+          } else {
+            // Single class (not part of a block)
+            return renderClassRow(block.classes[0], idx === 0);
+          }
+        })}
       </div>
 
       {/* Add instructions prompt */}
@@ -1354,7 +1587,10 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
 }
 
 // Class row
-function ClassRow({ cls, progress, onClick, isFirst }) {
+function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
   const isEnded = progress.status === "ended";
   const isStartingSoon = progress.status === "starts_soon";
   const program = cls.program || "wellness";
@@ -1377,80 +1613,137 @@ function ClassRow({ cls, progress, onClick, isFirst }) {
     dateDisplay = `Ongoing since ${formatDateShort(cls.start_date)}`;
   }
 
+  // Close menu on outside click
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [menuOpen]);
+
   return (
-    <button
-      className={`${styles.classRow} ${isEnded ? styles.classRowEnded : ""} ${isFirst ? "" : styles.classRowBorder}`}
-      onClick={onClick}
+    <div
+      className={`${styles.classRowWrapper} ${isEnded ? styles.classRowEnded : ""} ${isFirst ? "" : styles.classRowBorder}`}
     >
-      <div
-        className={styles.programStripe}
-        style={{ background: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
-      />
-      <div className={styles.classMain}>
-        <div className={styles.classFirstLine}>
-          <span className={styles.classDaysTime}>{daysDisplay} · {cls.time}</span>
-          <span
-            className={styles.programLabel}
-            style={{ color: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
-          >
-            {program === "wellness" ? "Wellness" : "Soccer"}
-          </span>
+      <button
+        className={styles.classRow}
+        onClick={onClick}
+      >
+        <div
+          className={styles.programStripe}
+          style={{ background: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
+        />
+        <div className={styles.classMain}>
+          <div className={styles.classFirstLine}>
+            <span className={styles.classDaysTime}>{daysDisplay} · {cls.time}</span>
+            <span
+              className={styles.programLabel}
+              style={{ color: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
+            >
+              {program === "wellness" ? "Wellness" : "Soccer"}
+            </span>
+          </div>
+          <div className={styles.classSecondLine}>
+            {hasInstructor ? (
+              <div className={styles.instructorStack}>
+                {instructor1 && (
+                  <span
+                    className={styles.avatar}
+                    style={{ background: getAvatarColor(instructor1.full_name), zIndex: 2 }}
+                  >
+                    {instructor1.full_name?.charAt(0)}
+                  </span>
+                )}
+                {instructor2 && (
+                  <span
+                    className={styles.avatar}
+                    style={{ background: getAvatarColor(instructor2.full_name), zIndex: 1 }}
+                  >
+                    {instructor2.full_name?.charAt(0)}
+                  </span>
+                )}
+                <span className={styles.instructorNames}>
+                  {[instructor1, instructor2]
+                    .filter(Boolean)
+                    .map((i) => getShortName(i.full_name))
+                    .join(", ")}
+                </span>
+              </div>
+            ) : (
+              <div className={styles.needsInstructor}>
+                <span className={styles.alertDot} />
+                Needs an instructor
+              </div>
+            )}
+          </div>
         </div>
-        <div className={styles.classSecondLine}>
-          {hasInstructor ? (
-            <div className={styles.instructorStack}>
-              {instructor1 && (
-                <span
-                  className={styles.avatar}
-                  style={{ background: getAvatarColor(instructor1.full_name), zIndex: 2 }}
-                >
-                  {instructor1.full_name?.charAt(0)}
-                </span>
-              )}
-              {instructor2 && (
-                <span
-                  className={styles.avatar}
-                  style={{ background: getAvatarColor(instructor2.full_name), zIndex: 1 }}
-                >
-                  {instructor2.full_name?.charAt(0)}
-                </span>
-              )}
-              <span className={styles.instructorNames}>
-                {[instructor1, instructor2]
-                  .filter(Boolean)
-                  .map((i) => getShortName(i.full_name))
-                  .join(", ")}
+        <div className={styles.classRight}>
+          <span className={`${styles.dateDisplay} ${isStartingSoon ? styles.dateStartsSoon : ""}`}>
+            {dateDisplay}
+          </span>
+          {progress.totalSessions && !isStartingSoon && (
+            <div className={styles.progressRow}>
+              <div className={styles.progressBarSmall}>
+                <div
+                  className={styles.progressFill}
+                  style={{ width: `${Math.min(100, (progress.sessionsDone / progress.totalSessions) * 100)}%` }}
+                />
+              </div>
+              <span className={styles.sessionCount}>
+                {progress.sessionsDone} of {progress.totalSessions}
               </span>
-            </div>
-          ) : (
-            <div className={styles.needsInstructor}>
-              <span className={styles.alertDot} />
-              Needs an instructor
             </div>
           )}
         </div>
-      </div>
-      <div className={styles.classRight}>
-        <span className={`${styles.dateDisplay} ${isStartingSoon ? styles.dateStartsSoon : ""}`}>
-          {dateDisplay}
-        </span>
-        {progress.totalSessions && !isStartingSoon && (
-          <div className={styles.progressRow}>
-            <div className={styles.progressBarSmall}>
-              <div
-                className={styles.progressFill}
-                style={{ width: `${Math.min(100, (progress.sessionsDone / progress.totalSessions) * 100)}%` }}
-              />
-            </div>
-            <span className={styles.sessionCount}>
-              {progress.sessionsDone} of {progress.totalSessions}
-            </span>
+        <svg className={styles.chevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
+
+      {/* More menu button */}
+      <div className={styles.classMenuWrapper} ref={menuRef}>
+        <button
+          className={styles.classMenuBtn}
+          onClick={(e) => {
+            e.stopPropagation();
+            setMenuOpen(!menuOpen);
+          }}
+          aria-label="Class options"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="6" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="12" cy="18" r="1.5" />
+          </svg>
+        </button>
+        {menuOpen && (
+          <div className={styles.classMenu}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onClick();
+                setMenuOpen(false);
+              }}
+            >
+              Edit class
+            </button>
+            <button
+              className={styles.classMenuDanger}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete();
+                setMenuOpen(false);
+              }}
+            >
+              Delete class
+            </button>
           </div>
         )}
       </div>
-      <svg className={styles.chevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <polyline points="9 18 15 12 9 6" />
-      </svg>
-    </button>
+    </div>
   );
 }

@@ -6,13 +6,20 @@ import {
   createClassWithProgramAction,
   updateClassAction,
   deleteClassAction,
+  archiveClassAction,
+  endClassEarlyAction,
+  getClassDeleteImpactAction,
   assignInstructorAction,
   unassignInstructorAction,
+  assignInstructorToBlockAction,
+  unassignInstructorFromBlockAction,
   fetchClassNotesAction,
   fetchClassAveragesAction,
   fetchSessionReviewsAction,
 } from "@/lib/schedule/actions";
+import DeleteClassModal from "./DeleteClassModal";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
+import { getClassBlocks, getBlockForClass } from "@/lib/schedule/class-blocks";
 
 const DAY_OPTIONS = [
   { value: "Mon", label: "Mon" },
@@ -225,12 +232,40 @@ export default function ClassPanel({
   const [sessionReviews, setSessionReviews] = useState([]);
   const [reviewsLoading, setReviewsLoading] = useState(false);
 
+  // Delete modal state
+  const [deleteModal, setDeleteModal] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
   // Get instructors from data
   const instructors = data.instructors || [];
 
   // Current assignments
   const instructor1 = existingClass?.assignments?.find((a) => a.slotType === "instructor_1");
   const instructor2 = existingClass?.assignments?.find((a) => a.slotType === "instructor_2");
+
+  // Back-to-back block detection
+  const classBlock = useMemo(() => {
+    if (!classSchool || !existingClass) return null;
+
+    // Get all classes from this school
+    const schoolClasses = classSchool.classes || [];
+    if (schoolClasses.length < 2) return null;
+
+    // Compute blocks
+    const blocks = getClassBlocks(schoolClasses);
+
+    // Find the block containing this class
+    const block = getBlockForClass(existingClass.id, blocks);
+
+    // Only return if it's a multi-class block
+    return block?.isBlock ? block : null;
+  }, [classSchool, existingClass]);
+
+  // Get the other classes in the block (for display)
+  const otherBlockClasses = useMemo(() => {
+    if (!classBlock) return [];
+    return classBlock.classes.filter((c) => c.id !== existingClass?.id);
+  }, [classBlock, existingClass]);
 
   // Progress info
   const progress = existingClass ? progressMap[existingClass.id] : null;
@@ -408,25 +443,103 @@ export default function ClassPanel({
     }
   };
 
-  const handleDelete = async () => {
-    if (!confirm("Delete this class? This cannot be undone.")) return;
-
-    setLoading(true);
+  // Open delete modal - fetch impact first
+  const handleDeleteClick = async () => {
+    setDeleteLoading(true);
     try {
+      const impact = await getClassDeleteImpactAction(classId);
+      setDeleteModal(impact);
+    } catch (err) {
+      setError(err.message || "Failed to check delete impact");
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle actual delete (called from modal)
+  const handleDelete = async (notifyInstructors) => {
+    setDeleteLoading(true);
+    try {
+      // If notifyInstructors is true and there are instructors, we need to send emails
+      // The delete action itself doesn't send emails, so we need to handle that
+      if (notifyInstructors && deleteModal?.assignedInstructors?.length > 0) {
+        // End class with notification instead of hard delete
+        // This preserves the notification behavior
+        const { sendClassCanceledEmail } = await import("@/lib/email");
+
+        for (const instructor of deleteModal.assignedInstructors) {
+          if (instructor.email) {
+            try {
+              await sendClassCanceledEmail({
+                to: instructor.email,
+                firstName: instructor.name?.split(" ")[0] || "there",
+                schoolName: deleteModal.schoolName,
+                program: deleteModal.program === "soccer" ? "Soccer" : "Youth Wellness",
+                days: deleteModal.days?.join(" & ") || "",
+                time: deleteModal.time || "",
+              });
+            } catch (emailErr) {
+              console.error("Failed to send canceled email:", emailErr);
+            }
+          }
+        }
+      }
+
       await deleteClassAction(classId);
       await onSave();
       onClose();
     } catch (err) {
       setError(err.message || "Failed to delete");
+      setDeleteModal(null);
     } finally {
-      setLoading(false);
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle end class (set end date to today)
+  const handleEndClass = async (notifyInstructors) => {
+    setDeleteLoading(true);
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      await endClassEarlyAction(classId, today, notifyInstructors);
+      await onSave();
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to end class");
+      setDeleteModal(null);
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle archive class
+  const handleArchive = async () => {
+    setDeleteLoading(true);
+    try {
+      await archiveClassAction(classId);
+      await onSave();
+      onClose();
+    } catch (err) {
+      setError(err.message || "Failed to archive");
+      setDeleteModal(null);
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
   const handleAssignInstructor = async (profileId, slotType) => {
     setLoading(true);
     try {
-      await assignInstructorAction(classId, profileId, slotType);
+      // If this class is part of a block, assign to all classes in the block
+      if (classBlock) {
+        const result = await assignInstructorToBlockAction(classBlock.classIds, profileId, slotType);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+      } else {
+        await assignInstructorAction(classId, profileId, slotType);
+      }
       await onSave();
       setShowInstructorPicker(null);
     } catch (err) {
@@ -439,7 +552,16 @@ export default function ClassPanel({
   const handleUnassignInstructor = async (slotType) => {
     setLoading(true);
     try {
-      await unassignInstructorAction(classId, slotType);
+      // If this class is part of a block, unassign from all classes in the block
+      if (classBlock) {
+        const result = await unassignInstructorFromBlockAction(classBlock.classIds, slotType);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+      } else {
+        await unassignInstructorAction(classId, slotType);
+      }
       await onSave();
     } catch (err) {
       setError(err.message || "Failed to unassign");
@@ -657,14 +779,41 @@ export default function ClassPanel({
             </div>
           )}
 
+          {/* Back-to-back classes section (edit mode only, when in a block) */}
+          {existingClass && classBlock && (
+            <div className={styles.backToBackSection}>
+              <h4 className={styles.backToBackSectionTitle}>Back-to-back classes</h4>
+              <div className={styles.backToBackCard}>
+                <div className={styles.backToBackTop}>
+                  <span className={styles.backToBackIcon}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/>
+                      <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>
+                    </svg>
+                  </span>
+                  <div className={styles.backToBackText}>
+                    <b>Back to back with {otherBlockClasses.map((c) => `${c.days?.[0] || ""} · ${c.time}`).join(", ")}</b>
+                    <p>Same school, same day, so they automatically share instructors.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Instructors (edit mode only) */}
           {existingClass && (
             <div className={styles.instructorsSection}>
-              <h4>Instructors</h4>
+              {classBlock ? (
+                <h4 className={styles.instructorsSectionTitle}>
+                  Instructors · Shared with the {otherBlockClasses.map((c) => c.time).join(", ")} class{otherBlockClasses.length > 1 ? "es" : ""}
+                </h4>
+              ) : (
+                <h4>Instructors</h4>
+              )}
 
               {/* Instructor 1 */}
               <div className={styles.instructorSlot}>
-                <span className={styles.slotLabel}>Instructor 1</span>
+                <span className={styles.slotLabel}>Lead</span>
                 {instructor1 ? (
                   <div className={styles.assignedInstructor}>
                     <span className={styles.instructorInitial}>
@@ -690,11 +839,16 @@ export default function ClassPanel({
                     + Assign
                   </button>
                 )}
+                {classBlock && instructor1 && (
+                  <span className={styles.slotSubLabel}>
+                    teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
+                  </span>
+                )}
               </div>
 
               {/* Instructor 2 */}
               <div className={styles.instructorSlot}>
-                <span className={styles.slotLabel}>Instructor 2</span>
+                <span className={styles.slotLabel}>Coach 2</span>
                 {instructor2 ? (
                   <div className={styles.assignedInstructor}>
                     <span className={styles.instructorInitial}>
@@ -720,7 +874,23 @@ export default function ClassPanel({
                     + Assign
                   </button>
                 )}
+                {classBlock && instructor2 && (
+                  <span className={styles.slotSubLabel}>
+                    teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
+                  </span>
+                )}
               </div>
+
+              {/* Shared note for back-to-back classes */}
+              {classBlock && (
+                <div className={styles.sharedNote}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/>
+                    <path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>
+                  </svg>
+                  Changing someone here changes them on {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}.
+                </div>
+              )}
 
               {/* Instructor picker dropdown */}
               {showInstructorPicker && (
@@ -961,10 +1131,10 @@ export default function ClassPanel({
           {mode === "edit" && (
             <button
               className={styles.deleteBtn}
-              onClick={handleDelete}
-              disabled={loading}
+              onClick={handleDeleteClick}
+              disabled={loading || deleteLoading}
             >
-              Delete class
+              {deleteLoading ? "Checking..." : "Delete class"}
             </button>
           )}
           <div className={styles.footerRight}>
@@ -980,6 +1150,18 @@ export default function ClassPanel({
             </button>
           </div>
         </div>
+
+        {/* Delete confirmation modal */}
+        {deleteModal && (
+          <DeleteClassModal
+            impact={deleteModal}
+            loading={deleteLoading}
+            onDelete={handleDelete}
+            onEndClass={handleEndClass}
+            onArchive={handleArchive}
+            onCancel={() => setDeleteModal(null)}
+          />
+        )}
       </div>
     </>
   );
