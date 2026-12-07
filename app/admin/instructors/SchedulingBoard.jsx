@@ -7,7 +7,7 @@ import { DAY_START, DAY_END, timeToMinutes } from "@/lib/availability/blocks";
 import { fitsClass } from "@/lib/availability/match";
 import { checkConflicts } from "@/lib/availability/conflicts";
 import { buildExistingAssignments, calculateWeeklyLoad } from "@/lib/availability/plan";
-import { getClassWindow, formatMinutesToTime } from "@/lib/schedule/class-times";
+import { getClassWindow } from "@/lib/schedule/class-times";
 import { getClassDateRange, formatDateRange, getWeekWindow, classOverlapsWindow } from "@/lib/schedule/date-range";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
@@ -141,6 +141,7 @@ function getTeachingSegments(instructorId, allClasses, day, dateWindow) {
 /**
  * Get draft segments for the timeline.
  * Filters to only show drafts for classes that overlap with the given date window.
+ * Returns segments with draft status (new, replace, remove).
  *
  * @param {string} instructorId
  * @param {Array} drafts
@@ -152,22 +153,57 @@ function getDraftSegments(instructorId, drafts, classMap, day, dateWindow) {
   const segments = [];
 
   for (const draft of drafts) {
-    if (draft.profile_id !== instructorId) continue;
+    const action = draft.action || "assign";
 
-    const cls = classMap[draft.class_id];
-    if (!cls || !cls.days?.includes(day)) continue;
+    // For assign actions, show segment for the person being assigned
+    if (action === "assign" && draft.profile_id === instructorId) {
+      const cls = classMap[draft.class_id];
+      if (!cls || !cls.days?.includes(day)) continue;
+      if (dateWindow && !classOverlapsWindow(cls, dateWindow)) continue;
 
-    // Skip classes that don't overlap the date window
-    if (dateWindow && !classOverlapsWindow(cls, dateWindow)) continue;
+      // Check if this is replacing someone
+      const existingAssignment = cls.assignments?.find(
+        (a) => (a.slotType === draft.slot_type || a.slot_type === draft.slot_type) &&
+               a.profile?.id !== instructorId
+      );
 
-    const segment = getClassSegment(cls, day);
-    if (segment) {
-      segments.push({
-        ...segment,
-        classId: cls.id,
-        schoolName: cls.schoolName || "Class",
-        isDraft: true,
-      });
+      const segment = getClassSegment(cls, day);
+      if (segment) {
+        segments.push({
+          ...segment,
+          classId: cls.id,
+          schoolName: cls.schoolName || "Class",
+          isDraft: true,
+          draftStatus: existingAssignment ? "replace" : "new",
+          replacingName: existingAssignment?.profile?.full_name,
+        });
+      }
+    }
+
+    // For remove actions, show segment for the person being removed
+    if (action === "remove") {
+      const cls = classMap[draft.class_id];
+      if (!cls || !cls.days?.includes(day)) continue;
+      if (dateWindow && !classOverlapsWindow(cls, dateWindow)) continue;
+
+      // Check if this instructor is the one being removed
+      const existingAssignment = cls.assignments?.find(
+        (a) => (a.slotType === draft.slot_type || a.slot_type === draft.slot_type) &&
+               a.profile?.id === instructorId
+      );
+
+      if (existingAssignment) {
+        const segment = getClassSegment(cls, day);
+        if (segment) {
+          segments.push({
+            ...segment,
+            classId: cls.id,
+            schoolName: cls.schoolName || "Class",
+            isDraft: true,
+            draftStatus: "remove",
+          });
+        }
+      }
     }
   }
 
@@ -199,6 +235,7 @@ export default function SchedulingBoard({
   assignmentCounts = {},
   allClasses = [],
   selectedClass = null,
+  selectedBlock = null,
   drafts = [],
   onAddToDraft,
   onClearSelection,
@@ -457,15 +494,31 @@ export default function SchedulingBoard({
             />
           ))}
 
-          {/* Draft segments (dashed navy) */}
-          {draftSegments.map((seg, i) => (
-            <div
-              key={`draft-${i}`}
-              className={styles.draftBar}
-              style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
-              title={`Draft: ${seg.schoolName}`}
-            />
-          ))}
+          {/* Draft segments with status-based styling */}
+          {draftSegments.map((seg, i) => {
+            let barClass = styles.draftBar;
+            let title = `Draft: ${seg.schoolName}`;
+
+            if (seg.draftStatus === "new") {
+              barClass = styles.draftBarNew;
+              title = `Adding: ${seg.schoolName}`;
+            } else if (seg.draftStatus === "replace") {
+              barClass = styles.draftBarReplace;
+              title = `Replacing ${seg.replacingName || "someone"}: ${seg.schoolName}`;
+            } else if (seg.draftStatus === "remove") {
+              barClass = styles.draftBarRemove;
+              title = `Removing: ${seg.schoolName}`;
+            }
+
+            return (
+              <div
+                key={`draft-${i}`}
+                className={barClass}
+                style={{ left: `${seg.left}%`, width: `${seg.width}%` }}
+                title={title}
+              />
+            );
+          })}
 
           {/* Selected class indicator */}
           {selectedClassSegment && (
@@ -510,12 +563,8 @@ export default function SchedulingBoard({
 
     const handleAddClick = () => {
       if (!selectedClass || !canAdd || isAlreadyDrafted) return;
-
-      if (groupType === "partlyFits" && fitDays) {
-        onAddToDraft?.(selectedClass.id, "instructor_1", instructor.id, fitDays);
-      } else {
-        onAddToDraft?.(selectedClass.id, "instructor_1", instructor.id);
-      }
+      // Pass selectedBlock so all classes in a back-to-back block get assigned together
+      onAddToDraft?.(selectedClass.id, "instructor_1", instructor.id, selectedBlock);
     };
 
     // Badge classes

@@ -10,6 +10,7 @@ import SchedulingBoard from "./SchedulingBoard";
 import ClassPanel from "./ClassPanel";
 import DraftBar from "./DraftBar";
 import PlanReviewModal from "./PlanReviewModal";
+import SendAssignmentsModal from "./SendAssignmentsModal";
 import { WEEKDAYS, formatHoursCompact } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
 import {
@@ -17,7 +18,9 @@ import {
   removeDraftAction,
   clearAllDraftsAction,
   applyDraftsAction,
+  createRemovalDraftAction,
 } from "@/lib/schedule/actions";
+import { isClassRunning } from "@/lib/schedule/effective-assignments";
 import { suggestPlan } from "@/lib/availability/plan";
 
 const AVATAR_COLORS = [
@@ -88,9 +91,14 @@ export default function InstructorsList({
   // Scheduling board state
   const [drafts, setDrafts] = useState(initialDrafts);
   const [selectedClass, setSelectedClass] = useState(null);
+  const [selectedBlock, setSelectedBlock] = useState(null);
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [sendModalOpen, setSendModalOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const [unassignable, setUnassignable] = useState([]);
+
+  // Get today's date for running class detection
+  const today = useMemo(() => new Date().toISOString().split("T")[0], []);
 
   // Count pending invites
   const pendingInviteCount = (inviteCounts?.waiting || 0) + (inviteCounts?.expired || 0);
@@ -224,26 +232,103 @@ export default function InstructorsList({
   };
 
   // Scheduling board handlers
-  const handleSelectClass = (cls) => {
+  const handleSelectClass = (cls, block = null) => {
     setSelectedClass(cls);
+    setSelectedBlock(block);
   };
 
-  const handleAddToDraft = async (classId, slotType, profileId) => {
+  const handleAddToDraft = async (classId, slotType, profileId, block = null) => {
+    // If a block is provided, add to all classes in the block
+    const targetClassIds = block?.isBlock ? block.classIds : [classId];
+
+    // Check if any class is running
+    const runningClasses = targetClassIds
+      .map((id) => classMap[id])
+      .filter((cls) => cls && isClassRunning(cls, today));
+
+    if (runningClasses.length > 0) {
+      const message = runningClasses.length === 1
+        ? `This class is running. The instructor will see this assignment right away and get an email. Continue?`
+        : `${runningClasses.length} of these classes are running. The instructor will see these assignments right away and get an email. Continue?`;
+
+      const confirmed = window.confirm(message);
+      if (!confirmed) return;
+
+      // For running classes, apply immediately instead of drafting
+      setApplying(true);
+      const result = await applyDraftsAction([], true);
+      setApplying(false);
+
+      if (result.error) {
+        alert(result.error);
+        return;
+      }
+    }
+
+    // Add draft for each class in the block
+    const instructor = instructors.find((i) => i.id === profileId);
+    const newDrafts = [];
+
+    for (const targetClassId of targetClassIds) {
+      startTransition(async () => {
+        const result = await addToDraftAction(targetClassId, slotType, profileId);
+        if (result.error) {
+          alert(result.error);
+        } else {
+          newDrafts.push({
+            id: result.draft?.id,
+            class_id: targetClassId,
+            slot_type: slotType,
+            profile_id: profileId,
+            action: "assign",
+            profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
+          });
+        }
+      });
+    }
+
+    // Update local state for all drafts
+    setDrafts((prev) => {
+      const filtered = prev.filter(
+        (d) => !targetClassIds.includes(d.class_id) || d.slot_type !== slotType
+      );
+      return [...filtered, ...targetClassIds.map((cid) => ({
+        id: `temp-${cid}-${slotType}`,
+        class_id: cid,
+        slot_type: slotType,
+        profile_id: profileId,
+        action: "assign",
+        profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
+      }))];
+    });
+  };
+
+  const _handleCreateRemovalDraft = async (classId, slotType) => {
+    const cls = classMap[classId];
+
+    // Check if class is running
+    if (cls && isClassRunning(cls, today)) {
+      const confirmed = window.confirm(
+        `This class is running. Removing the instructor will take effect immediately and they'll get an email. Continue?`
+      );
+      if (!confirmed) return;
+    }
+
     startTransition(async () => {
-      const result = await addToDraftAction(classId, slotType, profileId);
+      const result = await createRemovalDraftAction(classId, slotType);
       if (result.error) {
         alert(result.error);
       } else {
         // Update local state
-        const instructor = instructors.find((i) => i.id === profileId);
         setDrafts((prev) => [
           ...prev.filter((d) => !(d.class_id === classId && d.slot_type === slotType)),
           {
             id: result.draft?.id,
             class_id: classId,
             slot_type: slotType,
-            profile_id: profileId,
-            profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
+            profile_id: null,
+            action: "remove",
+            profile: null,
           },
         ]);
       }
@@ -332,8 +417,8 @@ export default function InstructorsList({
       {view === "availability" && drafts.length > 0 && (
         <DraftBar
           draftCount={drafts.length}
-          onReview={() => setReviewModalOpen(true)}
-          onApply={() => handleApplyDrafts(null, true)}
+          onReview={() => setSendModalOpen(true)}
+          onApply={() => setSendModalOpen(true)}
           applying={applying}
         />
       )}
@@ -491,9 +576,13 @@ export default function InstructorsList({
             assignmentCounts={assignmentCounts}
             allClasses={allClasses}
             selectedClass={selectedClass}
+            selectedBlock={selectedBlock}
             drafts={drafts}
             onAddToDraft={handleAddToDraft}
-            onClearSelection={() => setSelectedClass(null)}
+            onClearSelection={() => {
+              setSelectedClass(null);
+              setSelectedBlock(null);
+            }}
           />
         </>
       )}
@@ -653,7 +742,7 @@ export default function InstructorsList({
         onClose={() => setAddPanelOpen(false)}
       />
 
-      {/* Plan Review Modal */}
+      {/* Plan Review Modal (for auto-suggest results) */}
       <PlanReviewModal
         isOpen={reviewModalOpen}
         onClose={() => setReviewModalOpen(false)}
@@ -667,6 +756,19 @@ export default function InstructorsList({
         onApply={handleApplyDrafts}
         onClearAll={handleClearAllDrafts}
         applying={applying}
+      />
+
+      {/* Send Assignments Modal (main confirmation UI) */}
+      <SendAssignmentsModal
+        isOpen={sendModalOpen}
+        onClose={() => setSendModalOpen(false)}
+        drafts={drafts}
+        classMap={classMap}
+        instructorMap={Object.fromEntries(instructors.map((i) => [i.id, i]))}
+        warnings={[]}
+        onApply={handleApplyDrafts}
+        applying={applying}
+        season="Spring 2025"
       />
     </div>
   );

@@ -284,6 +284,20 @@
   text-overflow: ellipsis;
 }
 
+/* Block Tag (Back to back) */
+.blockTag {
+  margin-top: 4px;
+  padding: 3px 10px;
+  background: var(--teal-tint, rgba(34, 150, 169, 0.1));
+  border-radius: 999px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  color: var(--teal, #2296A9);
+  white-space: nowrap;
+  align-self: flex-start;
+}
+
 /* Empty State */
 .emptyState {
   grid-column: 1 / -1;

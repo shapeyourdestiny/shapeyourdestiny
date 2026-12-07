@@ -4,11 +4,23 @@ import styles from "./DraftBar.module.css";
 
 export default function DraftBar({
   draftCount = 0,
+  addedCount = 0,
+  removedCount = 0,
   onReview,
-  onApply,
-  applying = false,
+  onApply: _onApply,
+  applying: _applying = false,
 }) {
   if (draftCount === 0) return null;
+
+  // Build a descriptive message
+  let changeText = `${draftCount} change${draftCount !== 1 ? "s" : ""}`;
+  if (addedCount > 0 && removedCount > 0) {
+    changeText = `${addedCount} added, ${removedCount} removed`;
+  } else if (addedCount > 0) {
+    changeText = `${addedCount} assignment${addedCount !== 1 ? "s" : ""}`;
+  } else if (removedCount > 0) {
+    changeText = `${removedCount} removal${removedCount !== 1 ? "s" : ""}`;
+  }
 
   return (
     <div className={styles.bar}>
@@ -16,7 +28,7 @@ export default function DraftBar({
         <div className={styles.message}>
           <span className={styles.dot} />
           <span className={styles.text}>
-            <strong>Draft plan:</strong> {draftCount} assignment{draftCount !== 1 ? "s" : ""} not applied yet. Nobody is notified until you apply.
+            <strong>Draft:</strong> {changeText} pending. Instructors won&apos;t see changes until you send.
           </span>
         </div>
         <div className={styles.actions}>
@@ -25,15 +37,7 @@ export default function DraftBar({
             className={styles.reviewBtn}
             onClick={onReview}
           >
-            Review
-          </button>
-          <button
-            type="button"
-            className={styles.applyBtn}
-            onClick={onApply}
-            disabled={applying}
-          >
-            {applying ? "Applying..." : `Apply ${draftCount}`}
+            Review & Send
           </button>
         </div>
       </div>

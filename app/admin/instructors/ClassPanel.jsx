@@ -3,26 +3,7 @@
 import { useState, useMemo, useCallback, useRef } from "react";
 import styles from "./ClassPanel.module.css";
 import { fitsClass } from "@/lib/availability/match";
-
-function formatTime(timeStr) {
-  if (!timeStr) return "";
-  const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-  if (!match) return timeStr;
-
-  let hours = parseInt(match[1], 10);
-  const mins = match[2];
-  const ampm = match[3]?.toLowerCase() || "";
-
-  if (!ampm) {
-    const h = hours;
-    if (h >= 12) {
-      return `${h === 12 ? 12 : h - 12}:${mins}`;
-    }
-    return `${h === 0 ? 12 : h}:${mins}`;
-  }
-
-  return `${hours}:${mins}`;
-}
+import { getClassBlocks, getBlockWindow, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
 
 function formatDate(dateStr) {
   if (!dateStr) return "";
@@ -103,8 +84,13 @@ export default function ClassPanel({
     };
   }, [classes]);
 
-  // Get displayed classes with draft info
-  const displayedClasses = useMemo(() => {
+  // Group classes into blocks (back-to-back detection)
+  const blocks = useMemo(() => {
+    return getClassBlocks(classes);
+  }, [classes]);
+
+  // Get displayed blocks with draft info
+  const displayedBlocks = useMemo(() => {
     let tabClasses = classesForTab(activeTab);
 
     // Apply search filter
@@ -117,34 +103,87 @@ export default function ClassPanel({
       });
     }
 
-    // Add fit count and draft info
-    return tabClasses.map((cls) => {
-      let fitCount = 0;
-      for (const instructor of instructors) {
-        const avail = availabilityMap[instructor.id];
-        if (!avail) continue;
+    // Build a set of class IDs in the filtered list
+    const filteredClassIds = new Set(tabClasses.map((c) => c.id));
 
-        const result = fitsClass(avail, cls);
-        if (result.status === "fits") {
-          fitCount++;
+    // Filter blocks to only include those with classes in the filtered list
+    // and add fit count / draft info
+    return blocks
+      .filter((block) => block.classIds.some((id) => filteredClassIds.has(id)))
+      .map((block) => {
+        // For fit checking, we need to ensure the person is free for the whole block span
+        let fitCount = 0;
+        const representativeClass = block.classes[0];
+        const representativeDay = representativeClass.days?.[0];
+
+        for (const instructor of instructors) {
+          const avail = availabilityMap[instructor.id];
+          if (!avail) continue;
+
+          if (block.isBlock) {
+            // For blocks, check if instructor is free for the entire combined span
+            const blockWindow = getBlockWindow(block, representativeDay);
+            if (blockWindow && avail.hours?.[representativeDay]) {
+              // Check if any availability range covers the full block window
+              const dayHours = avail.hours[representativeDay];
+              let covered = false;
+              for (const range of dayHours) {
+                const rangeStart = parseTimeToMinutes(range.start);
+                const rangeEnd = parseTimeToMinutes(range.end);
+                if (rangeStart != null && rangeEnd != null) {
+                  if (rangeStart <= blockWindow.start && rangeEnd >= blockWindow.end) {
+                    covered = true;
+                    break;
+                  }
+                }
+              }
+              if (covered) fitCount++;
+            }
+          } else {
+            // Single class - use normal fit check
+            const result = fitsClass(avail, representativeClass);
+            if (result.status === "fits") {
+              fitCount++;
+            }
+          }
         }
-      }
 
-      const draft = drafts.find((d) => d.class_id === cls.id);
+        // Check if any class in block has a draft
+        const draftedClasses = block.classes.filter((c) =>
+          drafts.some((d) => d.class_id === c.id)
+        );
+        const isDrafted = draftedClasses.length > 0;
+        const draft = isDrafted ? drafts.find((d) => d.class_id === draftedClasses[0].id) : null;
 
-      return {
-        ...cls,
-        fitCount,
-        draft,
-        isDrafted: !!draft,
-      };
-    });
-  }, [classesForTab, activeTab, instructors, availabilityMap, drafts, searchQuery]);
+        return {
+          ...block,
+          representativeClass,
+          fitCount,
+          draft,
+          isDrafted,
+        };
+      });
+  }, [blocks, classesForTab, activeTab, instructors, availabilityMap, drafts, searchQuery]);
+
+  // Helper to parse time for block checking
+  function parseTimeToMinutes(timeStr) {
+    if (!timeStr) return null;
+    const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+    if (match) {
+      let hours = parseInt(match[1], 10);
+      const minutes = parseInt(match[2], 10);
+      const ampm = match[3]?.toLowerCase();
+      if (ampm === "pm" && hours !== 12) hours += 12;
+      if (ampm === "am" && hours === 12) hours = 0;
+      return hours * 60 + minutes;
+    }
+    return null;
+  }
 
   // Sort: fewest fits first (hardest to staff), then by date/time
-  const sortedClasses = useMemo(() => {
-    return [...displayedClasses].sort((a, b) => {
-      // Drafted classes go to end
+  const sortedBlocks = useMemo(() => {
+    return [...displayedBlocks].sort((a, b) => {
+      // Drafted blocks go to end
       if (a.isDrafted !== b.isDrafted) {
         return a.isDrafted ? 1 : -1;
       }
@@ -155,22 +194,22 @@ export default function ClassPanel({
       }
 
       // Then by start date
-      const dateA = a.start_date || "9999";
-      const dateB = b.start_date || "9999";
+      const dateA = a.representativeClass?.start_date || "9999";
+      const dateB = b.representativeClass?.start_date || "9999";
       if (dateA !== dateB) {
         return dateA.localeCompare(dateB);
       }
 
       // Then by time
-      const timeA = a.time || "00:00";
-      const timeB = b.time || "00:00";
-      return timeA.localeCompare(timeB);
+      const timeA = a.earliestStart || 0;
+      const timeB = b.earliestStart || 0;
+      return timeA - timeB;
     });
-  }, [displayedClasses]);
+  }, [displayedBlocks]);
 
-  // Visible classes (2 rows = 10 cards unless expanded)
-  const visibleClasses = expanded ? sortedClasses : sortedClasses.slice(0, 10);
-  const hasMore = sortedClasses.length > 10;
+  // Visible blocks (2 rows = 10 cards unless expanded)
+  const visibleBlocks = expanded ? sortedBlocks : sortedBlocks.slice(0, 10);
+  const hasMore = sortedBlocks.length > 10;
 
   // Keyboard navigation
   const handleKeyDown = useCallback(
@@ -178,7 +217,7 @@ export default function ClassPanel({
       if (!gridRef.current) return;
 
       const cols = 5;
-      const total = visibleClasses.length;
+      const total = visibleBlocks.length;
 
       let newIndex = focusIndex;
 
@@ -198,7 +237,8 @@ export default function ClassPanel({
         case "Enter":
         case " ":
           if (focusIndex >= 0 && focusIndex < total) {
-            onSelectClass?.(visibleClasses[focusIndex]);
+            const block = visibleBlocks[focusIndex];
+            onSelectClass?.(block.representativeClass, block);
           }
           e.preventDefault();
           return;
@@ -211,12 +251,12 @@ export default function ClassPanel({
         e.preventDefault();
       }
     },
-    [focusIndex, visibleClasses, onSelectClass]
+    [focusIndex, visibleBlocks, onSelectClass]
   );
 
-  const handleCardClick = (cls, index) => {
+  const handleCardClick = (block, index) => {
     setFocusIndex(index);
-    onSelectClass?.(cls);
+    onSelectClass?.(block.representativeClass, block);
   };
 
   return (
@@ -277,48 +317,54 @@ export default function ClassPanel({
         tabIndex={0}
         onKeyDown={handleKeyDown}
       >
-        {visibleClasses.map((cls, index) => {
-          const isSelected = cls.id === selectedClassId;
+        {visibleBlocks.map((block, index) => {
+          const cls = block.representativeClass;
+          const isSelected = block.classIds.includes(selectedClassId);
           const isFocused = index === focusIndex;
-          const timeRange = cls.end_time
-            ? `${formatTime(cls.time)} to ${formatTime(cls.end_time)}`
-            : formatTime(cls.time);
+          const timeRange = formatBlockTimeRange(block);
+          const classCount = block.classes.length;
 
           return (
             <button
-              key={cls.id}
+              key={block.id}
               type="button"
               className={`${styles.card} ${isSelected ? styles.cardSelected : ""} ${
                 isFocused ? styles.cardFocused : ""
-              } ${cls.isDrafted ? styles.cardDrafted : ""}`}
-              onClick={() => handleCardClick(cls, index)}
+              } ${block.isDrafted ? styles.cardDrafted : ""}`}
+              onClick={() => handleCardClick(block, index)}
             >
               <div className={styles.cardTop}>
                 <span className={styles.schoolProgram}>
                   {cls.schoolName}
                   {cls.program && ` · ${cls.program}`}
                 </span>
-                {!cls.isDrafted && (
-                  <span className={`${styles.fitBadge} ${cls.fitCount === 0 ? styles.fitBadgeZero : ""}`}>
-                    {cls.fitCount} fit{cls.fitCount !== 1 ? "" : ""}
+                {!block.isDrafted && (
+                  <span className={`${styles.fitBadge} ${block.fitCount === 0 ? styles.fitBadgeZero : ""}`}>
+                    {block.fitCount} fit
                   </span>
                 )}
               </div>
               <div className={styles.cardBottom}>
                 <span className={styles.dayTime}>
                   {formatDaysShort(cls.days)} · {timeRange}
+                  {classCount > 1 && ` · ${classCount} classes`}
                 </span>
-                {cls.isDrafted && (
+                {block.isDrafted && (
                   <span className={styles.draftBadge}>
-                    Draft: {cls.draft?.profile?.full_name?.split(" ")[0] || "..."}
+                    Draft: {block.draft?.profile?.full_name?.split(" ")[0] || "..."}
                   </span>
                 )}
               </div>
+              {block.isBlock && !block.isDrafted && (
+                <div className={styles.blockTag}>
+                  Back to back · needs {block.instructorsNeeded}
+                </div>
+              )}
             </button>
           );
         })}
 
-        {visibleClasses.length === 0 && (
+        {visibleBlocks.length === 0 && (
           <div className={styles.emptyState}>
             <p>All classes have instructors assigned</p>
           </div>
@@ -334,10 +380,10 @@ export default function ClassPanel({
               className={styles.showMoreBtn}
               onClick={() => setExpanded(!expanded)}
             >
-              {expanded ? "Show less" : `Show all ${sortedClasses.length}`}
+              {expanded ? "Show less" : `Show all ${sortedBlocks.length}`}
             </button>
           )}
-          {!expanded && sortedClasses.length > 0 && (
+          {!expanded && sortedBlocks.length > 0 && (
             <span className={styles.footerNote}>
               Hardest to staff first · after you add someone, the next class is picked for you
             </span>

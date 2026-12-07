@@ -1,0 +1,505 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.modal {
+  background: var(--paper);
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+  width: 100%;
+  max-width: 700px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--tint-deep);
+}
+
+.title {
+  margin: 0;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.closeBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: var(--tint);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.closeBtn:hover {
+  background: var(--tint-deep);
+}
+
+.closeBtn svg {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-soft);
+}
+
+/* Summary Tiles */
+.summaryRow {
+  display: flex;
+  gap: 10px;
+  padding: 16px 24px;
+  background: var(--tint);
+  border-bottom: 1px solid var(--tint-deep);
+}
+
+.summaryTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 16px;
+  border-radius: 10px;
+  min-width: 70px;
+}
+
+.tileGreen {
+  background: rgba(79, 163, 71, 0.15);
+}
+
+.tileRed {
+  background: rgba(224, 89, 76, 0.15);
+}
+
+.tileBlue {
+  background: rgba(31, 63, 145, 0.12);
+}
+
+.tileOrange {
+  background: rgba(242, 166, 94, 0.15);
+}
+
+.tileNumber {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.tileGreen .tileNumber {
+  color: #4FA347;
+}
+
+.tileRed .tileNumber {
+  color: #E0594C;
+}
+
+.tileBlue .tileNumber {
+  color: var(--navy);
+}
+
+.tileOrange .tileNumber {
+  color: var(--orange-dark);
+}
+
+.tileLabel {
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* Body */
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 24px;
+}
+
+.selectControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.selectBtn {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.selectBtn:hover {
+  background: var(--tint);
+}
+
+.selectDivider {
+  color: var(--tint-deep);
+}
+
+/* Instructor List */
+.instructorList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.instructorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--paper);
+  border: 1.5px solid var(--tint-deep);
+  border-radius: 12px;
+  transition: all 0.15s ease;
+}
+
+.instructorCardSelected {
+  border-color: var(--navy);
+  background: rgba(31, 63, 145, 0.03);
+}
+
+.instructorCardError {
+  border-color: rgba(224, 89, 76, 0.5);
+  background: rgba(224, 89, 76, 0.03);
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+}
+
+.checkLabel input {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+
+.checkLabel input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.instructorInfo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 13px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.avatarImg {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.instructorMeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.instructorName {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.changeCount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.addedCount {
+  padding: 2px 6px;
+  background: rgba(79, 163, 71, 0.15);
+  border-radius: 4px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  color: #4FA347;
+}
+
+.removedCount {
+  padding: 2px 6px;
+  background: rgba(224, 89, 76, 0.15);
+  border-radius: 4px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+  color: #E0594C;
+}
+
+/* Changes List */
+.changesList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 52px;
+}
+
+.changeItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.changePill {
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.pillAdded {
+  background: rgba(79, 163, 71, 0.15);
+  color: #3D8B36;
+}
+
+.pillRemoved {
+  background: rgba(224, 89, 76, 0.15);
+  color: #C44536;
+}
+
+.changeDetails {
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.replacedBy {
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+/* Warnings */
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 52px;
+  margin-top: 4px;
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-family: 'Nunito', sans-serif;
+  font-size: 11px;
+}
+
+.warning svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.warningWarn {
+  background: rgba(242, 166, 94, 0.15);
+  color: #C67B2E;
+}
+
+.warningError {
+  background: rgba(224, 89, 76, 0.12);
+  color: #C44536;
+}
+
+/* Empty State */
+.emptyState {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--ink-soft);
+  font-family: 'Nunito', sans-serif;
+  font-size: 14px;
+}
+
+/* Footer */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-top: 1px solid var(--tint-deep);
+  background: var(--paper);
+  gap: 20px;
+}
+
+.footerLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.footerNote {
+  margin: 0;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.emailCheckbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Nunito', sans-serif;
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.emailCheckbox input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.footerActions {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.backBtn {
+  padding: 10px 20px;
+  background: var(--tint);
+  border: none;
+  border-radius: 10px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.backBtn:hover {
+  background: var(--tint-deep);
+  color: var(--ink);
+}
+
+.confirmBtn {
+  padding: 10px 24px;
+  background: var(--navy);
+  border: none;
+  border-radius: 10px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.confirmBtn:hover:not(:disabled) {
+  background: var(--navy-deep);
+}
+
+.confirmBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+  .modal {
+    max-width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+
+  .summaryRow {
+    flex-wrap: wrap;
+  }
+
+  .summaryTile {
+    min-width: 60px;
+    padding: 8px 12px;
+  }
+
+  .tileNumber {
+    font-size: 18px;
+  }
+
+  .changesList {
+    padding-left: 0;
+  }
+
+  .warnings {
+    padding-left: 0;
+  }
+
+  .footer {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .footerLeft {
+    width: 100%;
+  }
+
+  .footerActions {
+    width: 100%;
+  }
+
+  .backBtn,
+  .confirmBtn {
+    flex: 1;
+    text-align: center;
+  }
+}

@@ -93,6 +93,43 @@
   background: rgba(255, 255, 255, 0.25);
 }
 
+/* Week Picker */
+.weekPicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.weekInput {
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 6px;
+  font-family: 'Nunito', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: #fff;
+  cursor: pointer;
+}
+
+.weekInput::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
+
+.weekInput:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.weekInput:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
 /* Column Headers */
 .columnHeader {
   display: grid;
@@ -380,6 +417,37 @@
   bottom: 4px;
   background: transparent;
   border: 2px dashed var(--navy);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+/* Draft states for different actions */
+.draftBarNew {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: rgba(31, 63, 145, 0.08);
+  border: 2px dashed var(--navy);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.draftBarReplace {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: rgba(242, 166, 94, 0.15);
+  border: 2px dashed var(--orange);
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.draftBarRemove {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  background: rgba(224, 89, 76, 0.15);
+  border: 2px dashed #E0594C;
   border-radius: 10px;
   box-sizing: border-box;
 }
