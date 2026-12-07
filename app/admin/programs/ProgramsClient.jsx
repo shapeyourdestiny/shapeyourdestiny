@@ -22,6 +22,7 @@ import {
 } from "@/lib/schedule/actions";
 import DeleteClassModal from "./DeleteClassModal";
 import { getClassBlocks, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
+import { INSTRUCTOR_SLOTS, isInstructorSlot } from "@/lib/schedule/slots";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -183,7 +184,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
             currentClasses++;
             schoolsWithCurrent.add(school.id);
             const hasInstructor = cls.assignments?.some(
-              (a) => a.slotType === "instructor_1" || a.slotType === "instructor_2"
+              (a) => isInstructorSlot(a.slotType)
             );
             if (!hasInstructor) {
               needInstructor++;
@@ -221,7 +222,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
               } else if (statusFilter === "needInstructor") {
                 if (progress.status === "ended") return false;
                 const hasInstructor = cls.assignments?.some(
-                  (a) => a.slotType === "instructor_1" || a.slotType === "instructor_2"
+                  (a) => isInstructorSlot(a.slotType)
                 );
                 if (hasInstructor) return false;
               } else if (statusFilter === "startingSoon") {
@@ -1462,11 +1463,12 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
 
     // Get instructors from first class (they should all be the same)
     const firstClass = block.classes[0];
-    const instructor1 = firstClass.assignments?.find((a) => a.slotType === "instructor_1")?.profile;
-    const instructor2 = firstClass.assignments?.find((a) => a.slotType === "instructor_2")?.profile;
-    const hasInstructor = instructor1 || instructor2;
-    const instructorsNeeded = block.instructorsNeeded || 2;
-    const assignedCount = (instructor1 ? 1 : 0) + (instructor2 ? 1 : 0);
+    const instructors = INSTRUCTOR_SLOTS
+      .map((slot) => firstClass.assignments?.find((a) => a.slotType === slot)?.profile)
+      .filter(Boolean);
+    const hasInstructor = instructors.length > 0;
+    const instructorsNeeded = block.instructorsNeeded || 1;
+    const assignedCount = instructors.length;
     const needsMore = assignedCount < instructorsNeeded;
 
     return (
@@ -1485,22 +1487,15 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
             </div>
           ) : hasInstructor ? (
             <div className={styles.blockAvatarStack}>
-              {instructor1 && (
+              {instructors.map((inst, idx) => (
                 <span
+                  key={inst.id || idx}
                   className={styles.blockAvatar}
-                  style={{ background: getAvatarColor(instructor1.full_name) }}
+                  style={{ background: getAvatarColor(inst.full_name) }}
                 >
-                  {instructor1.full_name?.charAt(0)}
+                  {inst.full_name?.charAt(0)}
                 </span>
-              )}
-              {instructor2 && (
-                <span
-                  className={styles.blockAvatar}
-                  style={{ background: getAvatarColor(instructor2.full_name) }}
-                >
-                  {instructor2.full_name?.charAt(0)}
-                </span>
-              )}
+              ))}
             </div>
           ) : null}
         </div>
@@ -1597,9 +1592,10 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
   const daysDisplay = cls.days?.join(" & ") || "";
 
   // Instructors
-  const instructor1 = cls.assignments?.find((a) => a.slotType === "instructor_1")?.profile;
-  const instructor2 = cls.assignments?.find((a) => a.slotType === "instructor_2")?.profile;
-  const hasInstructor = instructor1 || instructor2;
+  const instructors = INSTRUCTOR_SLOTS
+    .map((slot) => cls.assignments?.find((a) => a.slotType === slot)?.profile)
+    .filter(Boolean);
+  const hasInstructor = instructors.length > 0;
 
   // Date display
   let dateDisplay = "";
@@ -1650,27 +1646,17 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
           <div className={styles.classSecondLine}>
             {hasInstructor ? (
               <div className={styles.instructorStack}>
-                {instructor1 && (
+                {instructors.map((inst, idx) => (
                   <span
+                    key={inst.id || idx}
                     className={styles.avatar}
-                    style={{ background: getAvatarColor(instructor1.full_name), zIndex: 2 }}
+                    style={{ background: getAvatarColor(inst.full_name), zIndex: instructors.length - idx }}
                   >
-                    {instructor1.full_name?.charAt(0)}
+                    {inst.full_name?.charAt(0)}
                   </span>
-                )}
-                {instructor2 && (
-                  <span
-                    className={styles.avatar}
-                    style={{ background: getAvatarColor(instructor2.full_name), zIndex: 1 }}
-                  >
-                    {instructor2.full_name?.charAt(0)}
-                  </span>
-                )}
+                ))}
                 <span className={styles.instructorNames}>
-                  {[instructor1, instructor2]
-                    .filter(Boolean)
-                    .map((i) => getShortName(i.full_name))
-                    .join(", ")}
+                  {instructors.map((i) => getShortName(i.full_name)).join(", ")}
                 </span>
               </div>
             ) : (

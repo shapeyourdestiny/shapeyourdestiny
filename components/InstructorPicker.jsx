@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import styles from "./InstructorPicker.module.css";
+import { slotLabel } from "@/lib/schedule/slots";
 
 /**
  * Smart instructor picker component for assigning coaches to classes.
@@ -192,7 +193,7 @@ export default function InstructorPicker({
     <div className={styles.picker}>
       <div className={styles.header}>
         <h3 className={styles.title}>
-          Assign {slotType === "instructor_1" ? "Lead Coach" : "Co-Coach"}
+          Assign {slotLabel(slotType)}
         </h3>
         <button
           type="button"

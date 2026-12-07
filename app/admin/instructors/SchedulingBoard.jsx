@@ -9,6 +9,7 @@ import { checkConflicts } from "@/lib/availability/conflicts";
 import { buildExistingAssignments, calculateWeeklyLoad } from "@/lib/availability/plan";
 import { getClassWindow } from "@/lib/schedule/class-times";
 import { getClassDateRange, formatDateRange, getWeekWindow, classOverlapsWindow } from "@/lib/schedule/date-range";
+import { openSlots } from "@/lib/schedule/slots";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
@@ -563,8 +564,10 @@ export default function SchedulingBoard({
 
     const handleAddClick = () => {
       if (!selectedClass || !canAdd || isAlreadyDrafted) return;
+      // Use the first open slot for the class
+      const firstOpenSlot = openSlots(selectedClass)[0] || "instructor_1";
       // Pass selectedBlock so all classes in a back-to-back block get assigned together
-      onAddToDraft?.(selectedClass.id, "instructor_1", instructor.id, selectedBlock);
+      onAddToDraft?.(selectedClass.id, firstOpenSlot, instructor.id, selectedBlock);
     };
 
     // Badge classes

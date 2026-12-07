@@ -5,6 +5,7 @@ import styles from "./MarkOutModal.module.css";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { createSessionChangesBulkAction } from "@/lib/schedule/actions";
 import { getClassBlocks, getBlockForClass, getBlockWindow, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
+import { isInstructorSlot } from "@/lib/schedule/slots";
 
 const REASONS = [
   { value: "vacation", label: "Vacation" },
@@ -94,8 +95,7 @@ export default function MarkOutModal({
       district.schools?.forEach(school => {
         school.classes?.forEach(cls => {
           const assignment = cls.assignments?.find(
-            a => a.profile?.id === selectedInstructor &&
-            (a.slotType === "instructor_1" || a.slotType === "instructor_2")
+            a => a.profile?.id === selectedInstructor && isInstructorSlot(a.slotType)
           );
           if (assignment) {
             classes.push({
@@ -104,8 +104,7 @@ export default function MarkOutModal({
               district,
               slotType: assignment.slotType,
               coInstructor: cls.assignments?.find(
-                a => a.profile?.id !== selectedInstructor &&
-                (a.slotType === "instructor_1" || a.slotType === "instructor_2")
+                a => a.profile?.id !== selectedInstructor && isInstructorSlot(a.slotType)
               )?.profile || null,
             });
           }
@@ -483,7 +482,7 @@ export default function MarkOutModal({
           if (conflictAt) return;
           const isAssigned = cls.assignments?.some(
             a => a.profile?.id === instructorId &&
-            (a.slotType === "instructor_1" || a.slotType === "instructor_2")
+            (isInstructorSlot(a.slotType))
           );
           if (!isAssigned) return;
 
@@ -535,7 +534,7 @@ export default function MarkOutModal({
         school.classes?.forEach(cls => {
           const isAssigned = cls.assignments?.some(
             a => a.profile?.id === instructorId &&
-            (a.slotType === "instructor_1" || a.slotType === "instructor_2")
+            (isInstructorSlot(a.slotType))
           );
           if (!isAssigned) return;
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
+import { INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 import {
   sendSessionReviewEmail,
   sendSessionReviewReminderEmail,
@@ -398,7 +399,7 @@ async function processEndedClass(supabase, cls, today, nowLA, results) {
       profiles:profile_id (id, full_name, email)
     `)
     .eq("class_id", cls.id)
-    .in("slot_type", ["instructor_1", "instructor_2"]);
+    .in("slot_type", INSTRUCTOR_SLOTS);
 
   // Get session changes for this class in the session period
   const { data: sessionChanges } = await supabase

@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { buildCalendar, buildEventDescription } from "@/lib/calendar/ics";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { getClassTimes } from "@/lib/schedule/class-times";
+import { INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 import crypto from "crypto";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://shapeyourdestiny.co";
@@ -193,7 +194,7 @@ export async function GET(request, context) {
       )
     `)
     .eq("profile_id", feed.profile_id)
-    .in("slot_type", ["instructor_1", "instructor_2"]);
+    .in("slot_type", INSTRUCTOR_SLOTS);
 
   // Get session changes in range
   const { data: sessionChanges } = await supabase
@@ -223,7 +224,7 @@ export async function GET(request, context) {
       profiles:profile_id (id, full_name)
     `)
     .in("class_id", classIds)
-    .in("slot_type", ["instructor_1", "instructor_2"]);
+    .in("slot_type", INSTRUCTOR_SLOTS);
 
   const coTeacherMap = {};
   (allAssignments || []).forEach((a) => {

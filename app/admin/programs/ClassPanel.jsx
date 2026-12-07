@@ -20,6 +20,7 @@ import {
 import DeleteClassModal from "./DeleteClassModal";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { getClassBlocks, getBlockForClass } from "@/lib/schedule/class-blocks";
+import { slotsForClass, slotLabel } from "@/lib/schedule/slots";
 
 const DAY_OPTIONS = [
   { value: "Mon", label: "Mon" },
@@ -151,6 +152,7 @@ export default function ClassPanel({
     existingClass ? classSchool?.id : schoolId || ""
   );
   const [program, setProgram] = useState(existingClass?.program || "wellness");
+  const [instructorsNeeded, setInstructorsNeeded] = useState(existingClass?.instructors_needed || 1);
   const [days, setDays] = useState(existingClass?.days || []);
   const [time, setTime] = useState(existingClass?.time || "2:00 PM");
   // Calculate initial end time from existing data or default to 1 hour after start
@@ -239,9 +241,12 @@ export default function ClassPanel({
   // Get instructors from data
   const instructors = data.instructors || [];
 
-  // Current assignments
-  const instructor1 = existingClass?.assignments?.find((a) => a.slotType === "instructor_1");
-  const instructor2 = existingClass?.assignments?.find((a) => a.slotType === "instructor_2");
+  // Current assignments - get slots for this class
+  const classSlots = slotsForClass(existingClass || { instructors_needed: instructorsNeeded });
+  const slotAssignments = classSlots.map((slot) => ({
+    slot,
+    assignment: existingClass?.assignments?.find((a) => a.slotType === slot) || null,
+  }));
 
   // Back-to-back block detection
   const classBlock = useMemo(() => {
@@ -420,6 +425,7 @@ export default function ClassPanel({
           endDate,
           targetSessions,
           hoursPerDay,
+          instructorsNeeded,
         });
       } else {
         await updateClassAction(classId, {
@@ -432,6 +438,7 @@ export default function ClassPanel({
           end_date: endDate,
           target_sessions: targetSessions,
           hours_per_day: hoursPerDay,
+          instructors_needed: instructorsNeeded,
         });
       }
       await onSave();
@@ -811,75 +818,60 @@ export default function ClassPanel({
                 <h4>Instructors</h4>
               )}
 
-              {/* Instructor 1 */}
-              <div className={styles.instructorSlot}>
-                <span className={styles.slotLabel}>Lead</span>
-                {instructor1 ? (
-                  <div className={styles.assignedInstructor}>
-                    <span className={styles.instructorInitial}>
-                      {instructor1.profile?.full_name?.charAt(0)}
-                    </span>
-                    <span className={styles.instructorName}>
-                      {instructor1.profile?.full_name}
-                    </span>
+              {/* Instructors needed selector */}
+              <div className={styles.instructorsNeededRow}>
+                <span className={styles.slotLabel}>Instructors needed</span>
+                <div className={styles.segmentedControl}>
+                  {[1, 2, 3, 4].map((n) => (
                     <button
-                      className={styles.removeBtn}
-                      onClick={() => handleUnassignInstructor("instructor_1")}
+                      key={n}
+                      type="button"
+                      className={`${styles.segmentBtn} ${instructorsNeeded === n ? styles.segmentBtnActive : ""}`}
+                      onClick={() => setInstructorsNeeded(n)}
                       disabled={loading}
                     >
-                      Remove
+                      {n}
                     </button>
-                  </div>
-                ) : (
-                  <button
-                    className={styles.assignBtn}
-                    onClick={() => setShowInstructorPicker("instructor_1")}
-                    disabled={loading}
-                  >
-                    + Assign
-                  </button>
-                )}
-                {classBlock && instructor1 && (
-                  <span className={styles.slotSubLabel}>
-                    teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
-                  </span>
-                )}
+                  ))}
+                </div>
               </div>
 
-              {/* Instructor 2 */}
-              <div className={styles.instructorSlot}>
-                <span className={styles.slotLabel}>Coach 2</span>
-                {instructor2 ? (
-                  <div className={styles.assignedInstructor}>
-                    <span className={styles.instructorInitial}>
-                      {instructor2.profile?.full_name?.charAt(0)}
-                    </span>
-                    <span className={styles.instructorName}>
-                      {instructor2.profile?.full_name}
-                    </span>
+              {/* Dynamic instructor slots */}
+              {slotAssignments.map(({ slot, assignment }) => (
+                <div key={slot} className={styles.instructorSlot}>
+                  <span className={styles.slotLabel}>{slotLabel(slot)}</span>
+                  {assignment ? (
+                    <div className={styles.assignedInstructor}>
+                      <span className={styles.instructorInitial}>
+                        {assignment.profile?.full_name?.charAt(0)}
+                      </span>
+                      <span className={styles.instructorName}>
+                        {assignment.profile?.full_name}
+                      </span>
+                      <button
+                        className={styles.removeBtn}
+                        onClick={() => handleUnassignInstructor(slot)}
+                        disabled={loading}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
                     <button
-                      className={styles.removeBtn}
-                      onClick={() => handleUnassignInstructor("instructor_2")}
+                      className={styles.assignBtn}
+                      onClick={() => setShowInstructorPicker(slot)}
                       disabled={loading}
                     >
-                      Remove
+                      + Assign
                     </button>
-                  </div>
-                ) : (
-                  <button
-                    className={styles.assignBtn}
-                    onClick={() => setShowInstructorPicker("instructor_2")}
-                    disabled={loading}
-                  >
-                    + Assign
-                  </button>
-                )}
-                {classBlock && instructor2 && (
-                  <span className={styles.slotSubLabel}>
-                    teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
-                  </span>
-                )}
-              </div>
+                  )}
+                  {classBlock && assignment && (
+                    <span className={styles.slotSubLabel}>
+                      teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
+                    </span>
+                  )}
+                </div>
+              ))}
 
               {/* Shared note for back-to-back classes */}
               {classBlock && (
