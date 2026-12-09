@@ -15,6 +15,7 @@ import {
   getAnnouncementRecipientCount,
   getAnnouncementReadStats,
 } from "@/lib/admin/announcements-actions";
+import { programShort } from "@/lib/programs";
 
 const TEMPLATES = [
   { key: "no_class", label: "No class", title: "No class today", body: "Hi team, just a heads up — there's no class today at {school}. Enjoy the break!" },
@@ -22,12 +23,6 @@ const TEMPLATES = [
   { key: "reminder", label: "Reminder", title: "Friendly reminder", body: "Hi team, just a quick reminder about {topic}." },
   { key: "welcome", label: "Welcome", title: "Welcome to the team!", body: "Hi team, please welcome our newest instructor, {name}! Looking forward to working together." },
 ];
-
-const PROGRAM_LABELS = {
-  wellness: "Wellness",
-  sports: "Sports",
-  leadership: "Leadership",
-};
 
 /**
  * Get audience description text for display.
@@ -41,7 +36,7 @@ function getAudienceText(audience, schools = [], instructors = [], districts = [
     return "Everyone";
   } else if (type === "program") {
     const program = audience.program;
-    return PROGRAM_LABELS[program] || program || "Unknown program";
+    return programShort(program) || program || "Unknown program";
   } else if (type === "district") {
     const districtIds = audience.district_ids || [];
     if (districtIds.length === 0) return "No districts selected";
@@ -592,7 +587,7 @@ export default function UpdatesClient({ announcements, schools, instructors, pro
                   >
                     {programs.map((p) => (
                       <option key={p} value={p}>
-                        {PROGRAM_LABELS[p] || p}
+                        {programShort(p)}
                       </option>
                     ))}
                   </select>

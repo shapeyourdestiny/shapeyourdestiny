@@ -936,7 +936,9 @@ export default function ScheduleBoard({ initialData }) {
                     } else if (uniquePrograms.size >= 2) {
                       dayState = "multiple";
                     } else if (uniquePrograms.size === 1) {
-                      dayState = uniquePrograms.has("soccer") ? "soccer" : "wellness";
+                      // Use "soccer" class for any sports program (soccer, softball, etc.)
+                      const prog = [...uniquePrograms][0];
+                      dayState = isSportsProgram(prog) ? "soccer" : "wellness";
                     }
 
                     // Get program colors for dots

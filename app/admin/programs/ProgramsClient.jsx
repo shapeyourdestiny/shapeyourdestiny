@@ -23,6 +23,7 @@ import {
 import DeleteClassModal from "./DeleteClassModal";
 import { getClassBlocks, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
 import { INSTRUCTOR_SLOTS, isInstructorSlot } from "@/lib/schedule/slots";
+import { PROGRAMS, programShort, programColor } from "@/lib/programs";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -284,7 +285,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                 to: instructor.email,
                 firstName: instructor.name?.split(" ")[0] || "there",
                 schoolName: deleteClassModal.schoolName,
-                program: deleteClassModal.program === "soccer" ? "Soccer" : "Youth Wellness",
+                program: programShort(deleteClassModal.program),
                 days: deleteClassModal.days?.join(" & ") || "",
                 time: deleteClassModal.time || "",
               });
@@ -661,7 +662,8 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
 
   // Group program off days by program
   const offDaysByProgram = useMemo(() => {
-    const groups = { wellness: [], soccer: [] };
+    const groups = {};
+    PROGRAMS.forEach(p => { groups[p.key] = []; });
     for (const od of programOffDays) {
       if (groups[od.program]) {
         groups[od.program].push(od);
@@ -776,18 +778,22 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
             </div>
 
             <div className={styles.programChips}>
-              {[
-                { key: "all", label: "All", dotColor: "#9CA3AF" },
-                { key: "wellness", label: "Wellness", dotColor: "var(--teal)" },
-                { key: "soccer", label: "Soccer", dotColor: "var(--navy-mid)" },
-              ].map(({ key, label, dotColor }) => (
+              <button
+                key="all"
+                className={`${styles.programChip} ${programFilter === "all" ? styles.programChipActive : ""}`}
+                onClick={() => setProgramFilter("all")}
+              >
+                <span className={styles.programDot} style={{ background: "#9CA3AF" }} />
+                All
+              </button>
+              {PROGRAMS.map((p) => (
                 <button
-                  key={key}
-                  className={`${styles.programChip} ${programFilter === key ? styles.programChipActive : ""}`}
-                  onClick={() => setProgramFilter(key)}
+                  key={p.key}
+                  className={`${styles.programChip} ${programFilter === p.key ? styles.programChipActive : ""}`}
+                  onClick={() => setProgramFilter(p.key)}
                 >
-                  <span className={styles.programDot} style={{ background: dotColor }} />
-                  {label}
+                  <span className={styles.programDot} style={{ background: p.color }} />
+                  {p.short}
                 </button>
               ))}
             </div>
@@ -1001,8 +1007,9 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                   value={offDayProgram}
                   onChange={(e) => setOffDayProgram(e.target.value)}
                 >
-                  <option value="wellness">Youth Wellness</option>
-                  <option value="soccer">Soccer</option>
+                  {PROGRAMS.map((p) => (
+                    <option key={p.key} value={p.key}>{p.label}</option>
+                  ))}
                 </select>
                 <input
                   type="date"
@@ -1034,16 +1041,16 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
               </div>
 
               {/* Off days by program */}
-              {["wellness", "soccer"].map((prog) => (
-                <div key={prog} className={styles.offDayGroup}>
-                  <span className={`${styles.offDayProgramPill} ${styles[`program_${prog}`]}`}>
-                    {prog === "wellness" ? "Youth Wellness" : "Soccer"}
+              {PROGRAMS.map((p) => (
+                <div key={p.key} className={styles.offDayGroup}>
+                  <span className={`${styles.offDayProgramPill} ${styles[`program_${p.key}`]}`}>
+                    {p.label}
                   </span>
-                  {offDaysByProgram[prog].length === 0 ? (
+                  {(offDaysByProgram[p.key] || []).length === 0 ? (
                     <p className={styles.noOffDays}>No days off scheduled</p>
                   ) : (
                     <div className={styles.offDaysList}>
-                      {offDaysByProgram[prog].map((od) => (
+                      {offDaysByProgram[p.key].map((od) => (
                         <div key={od.id} className={styles.offDayRow}>
                           <span className={styles.offDayDate}>
                             {formatDateFull(od.date)}
@@ -1172,7 +1179,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                                 <span className={styles.manageClassInfo}>
                                   {cls.days?.join(" & ")} · {cls.time}
                                   <span className={styles.manageClassProgram}>
-                                    {(cls.program || "wellness") === "wellness" ? "Wellness" : "Soccer"}
+                                    {programShort(cls.program)}
                                   </span>
                                 </span>
                                 <button
@@ -1631,16 +1638,16 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
       >
         <div
           className={styles.programStripe}
-          style={{ background: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
+          style={{ background: programColor(program) }}
         />
         <div className={styles.classMain}>
           <div className={styles.classFirstLine}>
             <span className={styles.classDaysTime}>{daysDisplay} · {cls.time}</span>
             <span
               className={styles.programLabel}
-              style={{ color: program === "wellness" ? "var(--teal)" : "var(--navy-mid)" }}
+              style={{ color: programColor(program) }}
             >
-              {program === "wellness" ? "Wellness" : "Soccer"}
+              {programShort(program)}
             </span>
           </div>
           <div className={styles.classSecondLine}>

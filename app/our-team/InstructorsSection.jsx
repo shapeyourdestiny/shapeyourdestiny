@@ -4,10 +4,11 @@ import { useState, useMemo } from "react";
 import Image from "next/image";
 import styles from "./our-team.module.css";
 
-// Map internal program names to display labels
+// Map internal program names to display labels (for public site)
 const PROGRAM_LABELS = {
   wellness: "Wellness",
   soccer: "Sports",
+  softball: "Sports",
 };
 
 function PlaceholderAvatar() {
