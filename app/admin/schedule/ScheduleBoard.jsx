@@ -16,6 +16,8 @@ import {
 import { computeClassOccurrences, getTimePeriod } from "@/lib/schedule/occurrences";
 import { getClassSessionStaff, SlotStatus, countNeedsSub, getAbsencesInRange } from "@/lib/schedule/session-staff";
 import { getTimeForDay, classTimesVary } from "@/lib/schedule/class-times";
+import { slotsForClass } from "@/lib/schedule/slots";
+import { programColor, isSportsProgram } from "@/lib/programs";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 const DAYS_WITH_SAT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -24,12 +26,6 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December"
 ];
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// Program colors for badges
-const PROGRAM_COLORS = {
-  wellness: "#3E8FA0",   // teal
-  soccer: "#1F3F91",     // navy
-};
 
 // Team event type colors
 const TEAM_EVENT_COLORS = {
@@ -500,7 +496,7 @@ export default function ScheduleBoard({ initialData }) {
     if (status === SlotStatus.NORMAL && actualInstructor) {
       const avatarColor = getAvatarColor(actualInstructor.id);
       return (
-        <div className={styles.slotWrapper}>
+        <div key={slotType} className={styles.slotWrapper}>
           <div
             className={`${styles.normalSlot} ${isMenuOpen ? styles.slotActive : ""}`}
             onClick={(e) => openSlotMenu(cls, slotType, slotState, date, e)}
@@ -519,7 +515,7 @@ export default function ScheduleBoard({ initialData }) {
     if (status === SlotStatus.SUB && actualInstructor) {
       const avatarColor = getAvatarColor(actualInstructor.id);
       return (
-        <div className={styles.slotWrapper}>
+        <div key={slotType} className={styles.slotWrapper}>
           <div
             className={`${styles.subSlot} ${isMenuOpen ? styles.slotActive : ""}`}
             onClick={(e) => openSlotMenu(cls, slotType, slotState, date, e)}
@@ -543,7 +539,7 @@ export default function ScheduleBoard({ initialData }) {
     // Needs sub slot - someone is out, no sub yet
     if (status === SlotStatus.NEEDS_SUB) {
       return (
-        <div className={styles.slotWrapper}>
+        <div key={slotType} className={styles.slotWrapper}>
           <div
             className={`${styles.needsSubSlot} ${isMenuOpen ? styles.slotActive : ""}`}
             onClick={(e) => {
@@ -567,7 +563,7 @@ export default function ScheduleBoard({ initialData }) {
     if (status === SlotStatus.ONE_TIME && actualInstructor) {
       const avatarColor = getAvatarColor(actualInstructor.id);
       return (
-        <div className={styles.slotWrapper}>
+        <div key={slotType} className={styles.slotWrapper}>
           <div
             className={`${styles.oneTimeSlot} ${isMenuOpen ? styles.slotActive : ""}`}
             onClick={(e) => openSlotMenu(cls, slotType, slotState, date, e)}
@@ -585,7 +581,7 @@ export default function ScheduleBoard({ initialData }) {
 
     // Empty slot - no one assigned
     return (
-      <div className={styles.slotWrapper}>
+      <div key={slotType} className={styles.slotWrapper}>
         <div
           className={`${styles.emptySlot} ${isMenuOpen ? styles.slotActive : ""}`}
           onClick={(e) => openSlotMenu(cls, slotType, slotState, date, e)}
@@ -600,7 +596,7 @@ export default function ScheduleBoard({ initialData }) {
   // Render grid class card (for Week view columns) with session state awareness
   const renderGridClassCard = (cls, date) => {
     const program = cls.program || "wellness";
-    const programColor = PROGRAM_COLORS[program] || PROGRAM_COLORS.wellness;
+    const cardColor = programColor(program);
     const dateStr = formatDateKey(date);
 
     // Get the weekday abbreviation for this date
@@ -616,20 +612,20 @@ export default function ScheduleBoard({ initialData }) {
     const slotStates = getClassSessionStaff(cls, sessionChanges, dateStr);
 
     // Check if any slot needs a sub
-    const needsSub = slotStates.instructor_1.status === SlotStatus.NEEDS_SUB ||
-                     slotStates.instructor_2.status === SlotStatus.NEEDS_SUB;
+    const slots = slotsForClass(cls);
+    const needsSub = slots.some(slot => slotStates[slot]?.status === SlotStatus.NEEDS_SUB);
 
     return (
       <div
         key={`${cls.id}-${dateStr}`}
         className={`${styles.gridCard} ${cls.is_review_day ? styles.reviewDay : ""} ${needsSub ? styles.needsSubCard : ""}`}
-        style={{ "--card-accent": cls.is_review_day ? "var(--teal)" : programColor }}
+        style={{ "--card-accent": cls.is_review_day ? "var(--teal)" : cardColor }}
       >
         <div className={styles.gridCardHeader}>
           <span className={styles.gridCardTime}>{displayTime}</span>
           <span
             className={styles.programBadge}
-            style={{ background: programColor }}
+            style={{ background: cardColor }}
           >
             {program}
           </span>
@@ -651,8 +647,9 @@ export default function ScheduleBoard({ initialData }) {
           <span className={styles.reviewPill}>Review Day</span>
         )}
         <div className={styles.gridCardSlots}>
-          {renderSlotWithState(cls, "instructor_1", dateStr, slotStates.instructor_1)}
-          {renderSlotWithState(cls, "instructor_2", dateStr, slotStates.instructor_2)}
+          {slots.map(slot =>
+            renderSlotWithState(cls, slot, dateStr, slotStates[slot])
+          )}
         </div>
       </div>
     );
@@ -861,9 +858,6 @@ export default function ScheduleBoard({ initialData }) {
       ? getHolidaysForDate(new Date(selectedYear, selectedMonth, selectedMonthDay))
       : [];
 
-    // Use the shared program colors constant
-    const programColors = PROGRAM_COLORS;
-
     return (
       <div className={styles.monthView}>
         <div className={styles.monthNav}>
@@ -952,7 +946,7 @@ export default function ScheduleBoard({ initialData }) {
                       const prog = cls.program || "wellness";
                       if (!seenPrograms.has(prog)) {
                         seenPrograms.add(prog);
-                        programDots.push(programColors[prog] || programColors.wellness);
+                        programDots.push(programColor(prog));
                       }
                     });
 
@@ -1062,7 +1056,7 @@ export default function ScheduleBoard({ initialData }) {
                             <div className={styles.detailClassHeader}>
                               <span
                                 className={styles.detailProgramBadge}
-                                style={{ background: programColors[cls.program] || "var(--teal)" }}
+                                style={{ background: programColor(cls.program) }}
                               >
                                 {cls.program || "wellness"}
                               </span>
