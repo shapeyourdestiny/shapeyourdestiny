@@ -1,0 +1,280 @@
+/* ProgramOffDaysModal styles */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 24, 52, 0.4);
+  z-index: 1000;
+}
+
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 560px;
+  max-width: 95vw;
+  max-height: 90vh;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(22, 24, 52, 0.25);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #EDF1FA;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.header h2 {
+  font-family: 'Baloo 2', var(--font-heading), sans-serif;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--ink, #161834);
+  margin: 0;
+}
+
+.closeBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #F1F4FB;
+  border: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: var(--navy, #1F3168);
+  transition: background 0.15s;
+}
+
+.closeBtn:hover {
+  background: #E5EAF5;
+}
+
+.body {
+  padding: 20px 24px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.intro {
+  font-size: 14px;
+  color: var(--soft, #5B6584);
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.error {
+  background: #FDE7E7;
+  color: #A23B3B;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+/* Add form */
+.addForm {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.select,
+.input {
+  height: 42px;
+  border-radius: 10px;
+  border: 2px solid #D5DFF3;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #161834);
+  background: #fff;
+}
+
+.select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B6584' stroke-width='2.6'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 32px;
+  cursor: pointer;
+}
+
+.select:focus,
+.input:focus {
+  outline: none;
+  border-color: var(--navy, #1F3168);
+}
+
+.selectSmall {
+  composes: select;
+  width: 100px;
+}
+
+.selectTiny {
+  composes: select;
+  height: 32px;
+  font-size: 12px;
+  padding: 0 8px;
+  padding-right: 26px;
+  background-position: right 6px center;
+}
+
+.addBtn {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  background: var(--navy, #1F3168);
+  border: none;
+  color: #fff;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.addBtn:hover:not(:disabled) {
+  background: var(--deep, #142760);
+}
+
+.addBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Off days list */
+.offDaysList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.programGroup {
+  border: 1.5px solid #E2E8F5;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.programPill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 10px;
+}
+
+.empty {
+  font-size: 13px;
+  color: var(--soft, #5B6584);
+  margin: 0;
+}
+
+.offDayRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid #EDF1FA;
+}
+
+.offDayRow:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.offDayDate {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink, #161834);
+  min-width: 140px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeBadge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #F1F4FB;
+  color: var(--soft, #5B6584);
+}
+
+.offDayReason {
+  flex: 1;
+  font-size: 13px;
+  color: var(--soft, #5B6584);
+}
+
+.deleteBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #9AA3BF;
+  transition: all 0.15s;
+}
+
+.deleteBtn:hover:not(:disabled) {
+  background: #FDE7E7;
+  color: #A23B3B;
+}
+
+.deleteBtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Mobile */
+@media (max-width: 640px) {
+  .modal {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    top: 0;
+    left: 0;
+    transform: none;
+  }
+
+  .addForm {
+    flex-direction: column;
+  }
+
+  .select,
+  .input,
+  .selectSmall,
+  .addBtn {
+    width: 100%;
+  }
+
+  .offDayRow {
+    flex-wrap: wrap;
+  }
+
+  .offDayDate {
+    min-width: unset;
+    flex: 1;
+  }
+
+  .offDayReason {
+    width: 100%;
+    order: 3;
+  }
+}

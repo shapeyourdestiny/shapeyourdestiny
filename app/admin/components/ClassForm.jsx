@@ -5,7 +5,7 @@ import styles from "./ClassForm.module.css";
 import { createClassWithProgramAction, updateClassAction } from "@/lib/schedule/actions";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { PROGRAMS } from "@/lib/programs";
-import { slotsForClass, slotLabel, INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
+import { slotsForClass, slotLabel } from "@/lib/schedule/slots";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 

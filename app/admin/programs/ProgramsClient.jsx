@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import styles from "./ProgramsClient.module.css";
 import ClassPanel from "./ClassPanel";
 import ClassFormModal from "../components/ClassFormModal";
+import ProgramOffDaysModal from "../components/ProgramOffDaysModal";
 import SchoolPanel from "./SchoolPanel";
 import ConfirmModal from "./ConfirmModal";
 import DayOffImpactModal from "./DayOffImpactModal";
@@ -92,6 +93,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
   // Panel state
   const [classPanel, setClassPanel] = useState(null);
   const [schoolPanel, setSchoolPanel] = useState(null);
+  const [showOffDaysModal, setShowOffDaysModal] = useState(false);
 
   // Holidays tab state
   const [holidayDate, setHolidayDate] = useState("");
@@ -613,6 +615,27 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
     }
   };
 
+  // Add program off day directly (from modal)
+  const handleAddOffDay = async ({ program, date, reason, timePeriod }) => {
+    const res = await fetch("/api/admin/program-off-days", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        program,
+        date,
+        reason,
+        time_period: timePeriod,
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.error || "Failed to add");
+    }
+    const newOffDay = await res.json();
+    setProgramOffDays((prev) => [...prev, newOffDay].sort((a, b) => a.date.localeCompare(b.date)));
+    showSaved("Added");
+  };
+
   // Delete program off day
   const handleDeleteOffDay = async (id) => {
     setLoading(true);
@@ -734,6 +757,17 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                   <line x1="3" y1="10" x2="21" y2="10" />
                 </svg>
                 Holidays & days off
+              </button>
+              <button
+                className={styles.ghostBtn}
+                onClick={() => setShowOffDaysModal(true)}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                Program off days
               </button>
               <button
                 className={styles.ghostBtn}
@@ -1292,6 +1326,16 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
           }}
         />
       )}
+
+      {/* Program off days modal */}
+      <ProgramOffDaysModal
+        open={showOffDaysModal}
+        programOffDays={programOffDays}
+        onClose={() => setShowOffDaysModal(false)}
+        onAdd={handleAddOffDay}
+        onUpdate={handleUpdateOffDayTimePeriod}
+        onDelete={handleDeleteOffDay}
+      />
     </div>
   );
 }
