@@ -1201,6 +1201,11 @@
   color: var(--navy-mid);
 }
 
+.program_softball {
+  background: rgba(201, 86, 122, 0.15);
+  color: #C9567A;
+}
+
 .noOffDays {
   font-size: 13px;
   color: var(--ink-soft);

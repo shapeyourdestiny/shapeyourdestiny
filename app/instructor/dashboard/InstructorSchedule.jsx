@@ -5,6 +5,7 @@ import Link from "next/link";
 import styles from "./InstructorSchedule.module.css";
 import ClassDetailsSheet from "./ClassDetailsSheet";
 import { getDirectionsUrl } from "@/lib/maps";
+import { programLabel, programColor } from "@/lib/programs";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -218,7 +219,7 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
               className={styles.nextProgram}
               data-program={nextSession.program}
             >
-              {nextSession.program === "soccer" ? "Soccer" : "Youth Wellness"}
+              {programLabel(nextSession.program)}
             </span>
           </div>
 
@@ -372,7 +373,7 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
                   type="button"
                   className={styles.classCard}
                   onClick={() => handleClassClick(cls)}
-                  aria-label={`${cls.school.name}, ${cls.program === "soccer" ? "Soccer" : "Youth Wellness"}, details`}
+                  aria-label={`${cls.school.name}, ${programLabel(cls.program)}, details`}
                 >
                   {/* Last class of semester badge */}
                   {isFinalClassToday && (
@@ -389,7 +390,7 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
                       className={styles.classProgram}
                       data-program={cls.program}
                     >
-                      {cls.program === "soccer" ? "Soccer" : "Youth Wellness"}
+                      {programLabel(cls.program)}
                     </span>
                     {cls.school.address && (
                       <a

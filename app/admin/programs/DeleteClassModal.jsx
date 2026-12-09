@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import styles from "./DeleteClassModal.module.css";
+import { programLabel } from "@/lib/programs";
 
 /**
  * DeleteClassModal - Modal for safely deleting or archiving a class
@@ -55,7 +56,7 @@ export default function DeleteClassModal({
     paidPeriods,
   } = impact;
 
-  const programLabel = program === "soccer" ? "Soccer" : "Youth Wellness";
+  const programName = programLabel(program);
   const instructorNames = assignedInstructors?.map((i) => i.name?.split(" ")[0]).join(" and ") || "";
 
   // Can delete if no history
@@ -80,7 +81,7 @@ export default function DeleteClassModal({
           // Mode A: Class hasn't started - simple delete
           <>
             <h3 className={styles.title}>
-              Delete {schoolName} · {programLabel}?
+              Delete {schoolName} · {programName}?
             </h3>
             <p className={styles.message}>
               This removes the class and its {upcomingSessions} upcoming session{upcomingSessions !== 1 ? "s" : ""}.

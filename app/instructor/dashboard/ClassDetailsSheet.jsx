@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
 import styles from "./ClassDetailsSheet.module.css";
 import { getDirectionsUrl } from "@/lib/maps";
+import { programLabel } from "@/lib/programs";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -156,7 +157,7 @@ export default function ClassDetailsSheet({ classData, onClose }) {
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <span className={styles.programPill} data-program={program}>
-              {program === "soccer" ? "Soccer" : "Youth Wellness"}
+              {programLabel(program)}
             </span>
             <h2 id="sheet-title" className={styles.schoolName}>{school.name}</h2>
             <p className={styles.scheduleText}>

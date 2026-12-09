@@ -4,6 +4,7 @@ import { buildCalendar, buildEventDescription } from "@/lib/calendar/ics";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { getClassTimes } from "@/lib/schedule/class-times";
 import { INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
+import { programShort } from "@/lib/programs";
 import crypto from "crypto";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://shapeyourdestiny.co";
@@ -299,7 +300,7 @@ export async function GET(request, context) {
       // Get the correct time for this specific session date
       const { start: sessionStartTime, end: sessionEndTime } = getClassTimes(cls, occ.date);
 
-      const programName = cls.program === "soccer" ? "Soccer" : "Wellness";
+      const programName = programShort(cls.program);
 
       events.push({
         uid: `${cls.id}-${occ.date.replace(/-/g, "")}@shapeyourdestiny.co`,
@@ -363,7 +364,7 @@ export async function GET(request, context) {
       // Get the correct time for this specific session date
       const { start: sessionStartTime, end: sessionEndTime } = getClassTimes(cls, sessionDate);
 
-      const programName = cls.program === "soccer" ? "Soccer" : "Wellness";
+      const programName = programShort(cls.program);
       const coveringFor = change.absentProfile?.full_name;
 
       events.push({
@@ -455,7 +456,7 @@ export async function GET(request, context) {
   // Add session review due date events
   for (const review of pendingReviews || []) {
     const schoolName = review.classes?.schools?.name || "Session";
-    const program = review.classes?.program === "soccer" ? "Soccer" : "Wellness";
+    const reviewProgram = programShort(review.classes?.program);
 
     events.push({
       uid: `session-review-${review.id}@shapeyourdestiny.co`,
@@ -465,7 +466,7 @@ export async function GET(request, context) {
       hoursPerDay: null,
       summary: `Session Review Due: ${schoolName}`,
       location: null,
-      description: `Your ${program} session review for ${schoolName} is due.\n\nYou taught ${review.classes_taught} classes. Please complete your review in the SYD app.\n\n${SITE_URL}/instructor/review/${review.id}`,
+      description: `Your ${reviewProgram} session review for ${schoolName} is due.\n\nYou taught ${review.classes_taught} classes. Please complete your review in the SYD app.\n\n${SITE_URL}/instructor/review/${review.id}`,
       isAllDay: true,
     });
   }

@@ -31,6 +31,7 @@ import {
   adminUpdateAvailabilityAction,
   sendAvailabilityReminderAction,
 } from "@/lib/availability/actions";
+import { isSportsProgram, programColor, programShort, PROGRAMS } from "@/lib/programs";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -40,11 +41,6 @@ const AVATAR_COLORS = [
   "#2C6E7D",
   "#1F3F91",
 ];
-
-const PROGRAM_LABELS = {
-  wellness: "Wellness",
-  soccer: "Sports",
-};
 
 function getAvatarColor(name) {
   const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -556,16 +552,15 @@ export default function InstructorDetail({ instructor, districts = [], notesData
             {/* Programs Section */}
             <div className={styles.sectionCard}>
               <h3>Programs</h3>
-              {instructor.sessionsByProgram && (
-                instructor.sessionsByProgram.wellness > 0 ||
-                instructor.sessionsByProgram.soccer > 0
-              ) ? (
+              {instructor.sessionsByProgram && PROGRAMS.some(p => instructor.sessionsByProgram[p.key] > 0) ? (
                 <div className={styles.chipList}>
-                  {instructor.sessionsByProgram.wellness > 0 && (
-                    <span className={styles.chip}>{PROGRAM_LABELS.wellness}</span>
+                  {/* Show Wellness for wellness category */}
+                  {!isSportsProgram("wellness") && instructor.sessionsByProgram.wellness > 0 && (
+                    <span className={styles.chip}>Wellness</span>
                   )}
-                  {instructor.sessionsByProgram.soccer > 0 && (
-                    <span className={styles.chip}>{PROGRAM_LABELS.soccer}</span>
+                  {/* Show Sports if any sports program has sessions */}
+                  {PROGRAMS.filter(p => isSportsProgram(p.key)).some(p => instructor.sessionsByProgram[p.key] > 0) && (
+                    <span className={styles.chip}>Sports</span>
                   )}
                 </div>
               ) : (
@@ -1317,7 +1312,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
               <div key={idx} className={styles.sessionRow}>
                 <span
                   className={styles.sessionDot}
-                  style={{ background: session.program === "soccer" ? "#6FCB55" : "#3E8FA0" }}
+                  style={{ background: programColor(session.program) }}
                 />
                 <span className={styles.sessionText}>
                   {session.schoolName}
@@ -1363,7 +1358,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
           <div className={styles.reviewsList}>
             {sessionReviews.map((review) => {
               const schoolName = review.classes?.schools?.name || "Unknown School";
-              const program = review.classes?.program === "soccer" ? "Sports" : "Wellness";
+              const programName = isSportsProgram(review.classes?.program) ? "Sports" : "Wellness";
               const isSubmitted = review.status === "submitted";
 
               return (
@@ -1371,7 +1366,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                   <div className={styles.reviewHeader}>
                     <div className={styles.reviewMeta}>
                       <span className={styles.reviewSchool}>{schoolName}</span>
-                      <span className={styles.reviewProgram}>{program}</span>
+                      <span className={styles.reviewProgram}>{programName}</span>
                     </div>
                     <span className={styles.reviewDate}>
                       {formatDate(review.session_end)}

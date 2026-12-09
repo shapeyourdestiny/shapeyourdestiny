@@ -10,6 +10,7 @@ import {
   markReplyDone,
   resolvePayrollIssue,
 } from "@/lib/admin/inbox-actions";
+import { programShort } from "@/lib/programs";
 
 const TAG_LABELS = {
   saved_the_day: "Saved the day",
@@ -617,7 +618,7 @@ export default function InboxClient({ inboxData }) {
               }
               const triggerSummary = triggers.join(" · ");
 
-              const programName = review.classes?.program === "soccer" ? "Soccer" : "Wellness";
+              const programName = programShort(review.classes?.program);
 
               return (
                 <a

@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import styles from "./NotesHistory.module.css";
 import { archiveNote, restoreNote, deleteNote, completeFollowUp, getFileUrl, shareNote, unshareNote } from "@/lib/instructor-notes/actions";
 import AddNotePopup from "./AddNotePopup";
+import { programShort } from "@/lib/programs";
 
 const TYPE_COLORS = {
   review: "#2C6E7D",
@@ -507,7 +508,7 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
                         <span className={styles.attendanceLabel}>From Past Classes</span>
                       </div>
                       <div className={styles.entryBody}>
-                        {entry.school} &middot; {entry.program === "soccer" ? "Soccer" : "Wellness"} &middot; {entry.time}
+                        {entry.school} &middot; {programShort(entry.program)} &middot; {entry.time}
                       </div>
                       <div className={styles.classNoteStars}>
                         <div className={styles.classNoteStarRow}>

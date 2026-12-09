@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { PROGRAMS } from "@/lib/programs";
 
 // GET - Fetch program off days, optionally filtered by program
 export async function GET(request) {
@@ -70,7 +71,7 @@ export async function POST(request) {
     return Response.json({ error: "Program, date, and reason are required" }, { status: 400 });
   }
 
-  if (!["wellness", "soccer"].includes(program)) {
+  if (!PROGRAMS.some(p => p.key === program)) {
     return Response.json({ error: "Invalid program" }, { status: 400 });
   }
 

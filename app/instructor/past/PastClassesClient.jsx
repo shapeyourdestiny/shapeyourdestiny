@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import styles from "./PastClasses.module.css";
 import { saveClassNote, sendShoutOut } from "@/lib/instructor/actions";
+import { programLabel } from "@/lib/programs";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -344,7 +345,7 @@ function SessionCard({ session, expandedId, onExpand, onNoteSaved, onThankSent }
   }
 
   const coTeacherName = session.coTeacher?.full_name?.split(" ")[0];
-  const programLabel = session.program === "soccer" ? "Soccer" : "Youth Wellness";
+  const programName = programLabel(session.program);
 
   return (
     <div className={`${styles.sessionCard} ${isOff ? styles.sessionCardOff : ""} ${isExpanded ? styles.sessionCardExpanded : ""}`}>
@@ -357,7 +358,7 @@ function SessionCard({ session, expandedId, onExpand, onNoteSaved, onThankSent }
         <div className={styles.sessionMain}>
           <div className={styles.sessionTitle}>{session.schoolName}</div>
           <div className={styles.sessionMeta}>
-            {programLabel} - {session.time}
+            {programName} - {session.time}
             {coTeacherName && !isOff && ` with ${coTeacherName}`}
           </div>
           {statusLabel && (
