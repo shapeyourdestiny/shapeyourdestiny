@@ -5,8 +5,32 @@ import styles from "./ClassForm.module.css";
 import { createClassWithProgramAction, updateClassAction } from "@/lib/schedule/actions";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { PROGRAMS } from "@/lib/programs";
+import { slotsForClass, slotLabel, INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+// Get initials from a name
+function getInitials(name) {
+  if (!name) return "?";
+  const parts = name.split(" ").filter(Boolean);
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+}
+
+// Avatar colors for instructors
+const AVATAR_COLORS = [
+  { bg: "#DDF0F3", text: "#1F6F7E" },
+  { bg: "#E7EFFC", text: "#1F3168" },
+  { bg: "#FDEBD9", text: "#9A5B12" },
+  { bg: "#E8F3E8", text: "#2F7A2A" },
+  { bg: "#F3E8F3", text: "#7A2A7A" },
+];
+
+function getAvatarColor(id) {
+  if (!id) return AVATAR_COLORS[0];
+  const hash = id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0);
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
 
 // Generate time options from 6:00 AM to 8:00 PM in 15-minute increments
 function generateTimeOptions() {
@@ -136,6 +160,33 @@ export default function ClassForm({
   const [startDate, setStartDate] = useState(existingClass?.start_date || "");
   const [endDate, setEndDate] = useState(existingClass?.end_date || "");
 
+  // INSTRUCTORS
+  const [sameInstructorsEveryDay, setSameInstructorsEveryDay] = useState(true);
+  // Draft assignments: { [slot]: { all: instructorId, Mon: instructorId, Tue: instructorId, ... } }
+  const [draftAssignments, setDraftAssignments] = useState(() => {
+    // Initialize from existing assignments if editing
+    if (existingClass?.assignments) {
+      const result = {};
+      for (const a of existingClass.assignments) {
+        const slot = a.slotType;
+        if (!result[slot]) result[slot] = {};
+        if (a.weekday) {
+          result[slot][a.weekday] = a.profile?.id;
+        } else {
+          result[slot].all = a.profile?.id;
+        }
+      }
+      // Check if assignments vary by day
+      const hasPerDayAssignments = existingClass.assignments.some(a => a.weekday);
+      if (hasPerDayAssignments) {
+        setSameInstructorsEveryDay(false);
+      }
+      return result;
+    }
+    return {};
+  });
+  const [instructorPickerOpen, setInstructorPickerOpen] = useState(null); // { slot, day } or null
+
   // Schools for selected district
   const schoolsForDistrict = useMemo(() => {
     if (!districtId) return [];
@@ -254,6 +305,72 @@ export default function ClassForm({
     return 1;
   };
 
+  // Get instructor slots based on instructorsNeeded
+  const slots = useMemo(() => {
+    return slotsForClass({ instructors_needed: instructorsNeeded });
+  }, [instructorsNeeded]);
+
+  // Get instructor for a slot on a specific day
+  const getInstructorForSlot = (slot, day = null) => {
+    const slotAssignments = draftAssignments[slot] || {};
+    // If same instructors every day, use 'all'
+    if (sameInstructorsEveryDay) {
+      const instructorId = slotAssignments.all;
+      return _instructors.find(i => i.id === instructorId) || null;
+    }
+    // Otherwise, look for day-specific assignment
+    const instructorId = slotAssignments[day] || slotAssignments.all;
+    return _instructors.find(i => i.id === instructorId) || null;
+  };
+
+  // Set instructor for a slot
+  const setInstructorForSlot = (slot, day, instructorId) => {
+    setDraftAssignments(prev => {
+      const slotAssignments = { ...prev[slot] } || {};
+      if (sameInstructorsEveryDay || day === "all") {
+        slotAssignments.all = instructorId;
+      } else {
+        slotAssignments[day] = instructorId;
+      }
+      return { ...prev, [slot]: slotAssignments };
+    });
+    setInstructorPickerOpen(null);
+  };
+
+  // Clear instructor for a slot
+  const clearInstructorForSlot = (slot, day) => {
+    setDraftAssignments(prev => {
+      const slotAssignments = { ...prev[slot] } || {};
+      if (sameInstructorsEveryDay || day === "all") {
+        delete slotAssignments.all;
+      } else {
+        delete slotAssignments[day];
+      }
+      return { ...prev, [slot]: slotAssignments };
+    });
+  };
+
+  // Check if assignments differ by day
+  const assignmentsDifferByDay = useMemo(() => {
+    if (sameInstructorsEveryDay || selectedDays.length <= 1) return false;
+    for (const slot of slots) {
+      const slotAssignments = draftAssignments[slot] || {};
+      const instructorIds = selectedDays.map(day => slotAssignments[day] || slotAssignments.all);
+      const uniqueIds = [...new Set(instructorIds.filter(Boolean))];
+      if (uniqueIds.length > 1) return true;
+    }
+    return false;
+  }, [sameInstructorsEveryDay, selectedDays, slots, draftAssignments]);
+
+  // Get time display for a day (for grid header)
+  const getTimeForDay = (day) => {
+    if (sameTimeEveryDay) {
+      return to12HourFormat(startTime).replace(":00", "").replace(" ", "");
+    }
+    const dayTime = perDayTimes[day]?.start || startTime;
+    return to12HourFormat(dayTime).replace(":00", "").replace(" ", "");
+  };
+
   // Validation
   const validate = () => {
     if (!districtId) return "Please select a district";
@@ -366,6 +483,44 @@ export default function ClassForm({
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose, loading]);
+
+  // Render instructor chip for a slot
+  const renderInstructorChip = (slot, day) => {
+    const instructor = getInstructorForSlot(slot, day);
+
+    if (!instructor) {
+      return (
+        <button
+          type="button"
+          className={styles.chipEmpty}
+          onClick={() => setInstructorPickerOpen({ slot, day })}
+          disabled={loading}
+        >
+          + Add
+        </button>
+      );
+    }
+
+    const color = getAvatarColor(instructor.id);
+    return (
+      <div className={styles.chip}>
+        <span className={styles.chipAvatar} style={{ background: color.bg, color: color.text }}>
+          {getInitials(instructor.full_name)}
+        </span>
+        <span className={styles.chipName}>{instructor.full_name?.split(" ")[0]}</span>
+        <button
+          type="button"
+          className={styles.chipRemove}
+          onClick={() => clearInstructorForSlot(slot, day)}
+          disabled={loading}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    );
+  };
 
   return (
     <div className={styles.panel} ref={panelRef}>
@@ -588,16 +743,100 @@ export default function ClassForm({
           )}
         </div>
 
-        {/* INSTRUCTORS section - placeholder for now */}
+        {/* INSTRUCTORS section */}
         <div className={styles.section}>
           <div className={styles.sectionLabelOptional}>
             <span className={styles.sectionLabel}>INSTRUCTORS</span>
             <span className={styles.optional}>optional, saved as a draft</span>
           </div>
-          <div className={styles.hint} style={{ marginTop: 8 }}>
-            Instructor assignment coming soon. After creating the class, assign instructors from the Programs page.
-          </div>
+
+          {selectedDays.length > 1 && (
+            <div className={styles.toggle} style={{ marginTop: 0 }}>
+              <button
+                type="button"
+                className={`${styles.switch} ${sameInstructorsEveryDay ? "" : styles.switchOff}`}
+                onClick={() => setSameInstructorsEveryDay(!sameInstructorsEveryDay)}
+                disabled={loading}
+              />
+              <span>Same instructors every day</span>
+            </div>
+          )}
+
+          {selectedDays.length > 0 && (
+            <div className={styles.instructorGrid}>
+              {/* Header row */}
+              <div className={styles.gridRow}>
+                <div className={styles.gridSlotLabel}></div>
+                {sameInstructorsEveryDay ? (
+                  <div className={styles.gridCell}>All days</div>
+                ) : (
+                  selectedDays.map(day => (
+                    <div key={day} className={styles.gridCell}>
+                      {day.toUpperCase()} {getTimeForDay(day)}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Slot rows */}
+              {slots.map(slot => (
+                <div key={slot} className={styles.gridRow}>
+                  <div className={styles.gridSlotLabel}>{slotLabel(slot)}</div>
+                  {sameInstructorsEveryDay ? (
+                    <div className={styles.gridCell}>
+                      {renderInstructorChip(slot, "all")}
+                    </div>
+                  ) : (
+                    selectedDays.map(day => (
+                      <div key={day} className={styles.gridCell}>
+                        {renderInstructorChip(slot, day)}
+                      </div>
+                    ))
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {assignmentsDifferByDay && (
+            <div className={styles.hint}>
+              Instructors differ by day. Each day will have its assigned instructor.
+            </div>
+          )}
         </div>
+
+        {/* Instructor Picker */}
+        {instructorPickerOpen && (
+          <div className={styles.pickerOverlay} onClick={() => setInstructorPickerOpen(null)}>
+            <div className={styles.picker} onClick={e => e.stopPropagation()}>
+              <div className={styles.pickerHeader}>
+                <span>Select instructor for {slotLabel(instructorPickerOpen.slot)}</span>
+                <button onClick={() => setInstructorPickerOpen(null)}>Cancel</button>
+              </div>
+              <div className={styles.pickerList}>
+                {_instructors.length === 0 ? (
+                  <p className={styles.pickerEmpty}>No instructors available</p>
+                ) : (
+                  _instructors.map(instructor => {
+                    const color = getAvatarColor(instructor.id);
+                    return (
+                      <button
+                        key={instructor.id}
+                        className={styles.pickerItem}
+                        onClick={() => setInstructorForSlot(instructorPickerOpen.slot, instructorPickerOpen.day, instructor.id)}
+                      >
+                        <span className={styles.pickerAvatar} style={{ background: color.bg, color: color.text }}>
+                          {getInitials(instructor.full_name)}
+                        </span>
+                        <span>{instructor.full_name}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </form>
 
       <div className={styles.footer}>

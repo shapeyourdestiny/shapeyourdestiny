@@ -377,6 +377,201 @@
   cursor: not-allowed;
 }
 
+/* Instructor Grid */
+.instructorGrid {
+  border: 1.5px solid var(--line, #E2E8F5);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.gridRow {
+  display: grid;
+  grid-template-columns: 90px repeat(auto-fit, minmax(100px, 1fr));
+  align-items: center;
+  border-top: 1px solid #EDF1FA;
+}
+
+.gridRow:first-child {
+  border-top: 0;
+  background: #F6F8FD;
+}
+
+.gridRow:first-child > div {
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #7A84A3;
+}
+
+.gridSlotLabel {
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ink, #161834);
+}
+
+.gridCell {
+  padding: 10px 12px;
+}
+
+/* Instructor Chip */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 4px;
+  border-radius: 999px;
+  border: 1.5px solid #D5DFF3;
+  font-size: 13px;
+  font-weight: 800;
+  background: #fff;
+}
+
+.chipAvatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: 'Baloo 2', var(--font-heading), sans-serif;
+  font-weight: 800;
+  font-size: 11px;
+}
+
+.chipName {
+  color: var(--ink, #161834);
+}
+
+.chipRemove {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #9AA3BF;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.chipRemove:hover {
+  color: #A23B3B;
+}
+
+.chipEmpty {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px dashed #D5DFF3;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--navy, #1F3168);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.chipEmpty:hover:not(:disabled) {
+  border-color: var(--navy, #1F3168);
+  background: #F6F8FE;
+}
+
+/* Instructor Picker */
+.pickerOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 24, 52, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1100;
+}
+
+.picker {
+  width: 320px;
+  max-height: 400px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(22, 24, 52, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.pickerHeader {
+  padding: 14px 16px;
+  border-bottom: 1px solid #EDF1FA;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.pickerHeader span {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--ink, #161834);
+}
+
+.pickerHeader button {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy, #1F3168);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.pickerList {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.pickerEmpty {
+  padding: 20px;
+  text-align: center;
+  color: var(--soft, #5B6584);
+  font-size: 14px;
+}
+
+.pickerItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink, #161834);
+  text-align: left;
+  transition: background 0.15s;
+}
+
+.pickerItem:hover {
+  background: #F6F8FD;
+}
+
+.pickerAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: 'Baloo 2', var(--font-heading), sans-serif;
+  font-weight: 800;
+  font-size: 12px;
+}
+
 /* Mobile responsive */
 @media (max-width: 640px) {
   .panel {
