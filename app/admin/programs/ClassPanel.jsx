@@ -21,6 +21,7 @@ import DeleteClassModal from "./DeleteClassModal";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { getClassBlocks, getBlockForClass } from "@/lib/schedule/class-blocks";
 import { slotsForClass, slotLabel } from "@/lib/schedule/slots";
+import { PROGRAMS, programLabel, programShort } from "@/lib/programs";
 
 const DAY_OPTIONS = [
   { value: "Mon", label: "Mon" },
@@ -224,6 +225,9 @@ export default function ClassPanel({
 
   // Instructor assignment
   const [showInstructorPicker, setShowInstructorPicker] = useState(null); // 'instructor_1' or 'instructor_2'
+  const [instructorFitData, setInstructorFitData] = useState(null);
+  const [instructorFitLoading, setInstructorFitLoading] = useState(false);
+  const [instructorSearch, setInstructorSearch] = useState("");
 
   // Class notes
   const [classNotes, setClassNotes] = useState([]);
@@ -291,6 +295,58 @@ export default function ClassPanel({
     const firstFocusable = panel.querySelector("button, input, select, textarea");
     firstFocusable?.focus();
   }, []);
+
+  // Fetch instructor fit data when picker opens
+  useEffect(() => {
+    if (!showInstructorPicker) return;
+
+    let cancelled = false;
+
+    async function fetchFitData() {
+      setInstructorFitLoading(true);
+      try {
+        const body = classId
+          ? { classId }
+          : {
+              days,
+              time,
+              endTime,
+              dayTimes: !sameTimeEveryDay ? perDayTimes : null,
+              schoolId: selectedSchoolId,
+              startDate,
+              endDate,
+            };
+
+        const res = await fetch("/api/admin/instructor-fit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setInstructorFitData(data);
+        }
+      } catch (err) {
+        console.error("Failed to fetch instructor fit data:", err);
+      } finally {
+        if (!cancelled) setInstructorFitLoading(false);
+      }
+    }
+
+    fetchFitData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showInstructorPicker, classId, days, time, endTime, sameTimeEveryDay, perDayTimes, selectedSchoolId, startDate, endDate]);
+
+  // Reset fit data when picker closes
+  const handleClosePicker = () => {
+    setShowInstructorPicker(null);
+    setInstructorFitData(null);
+    setInstructorSearch("");
+  };
 
   // Fetch class notes, averages, and session reviews for existing class
   useEffect(() => {
@@ -481,7 +537,7 @@ export default function ClassPanel({
                 to: instructor.email,
                 firstName: instructor.name?.split(" ")[0] || "there",
                 schoolName: deleteModal.schoolName,
-                program: deleteModal.program === "soccer" ? "Soccer" : "Youth Wellness",
+                program: programLabel(deleteModal.program),
                 days: deleteModal.days?.join(" & ") || "",
                 time: deleteModal.time || "",
               });
@@ -627,22 +683,16 @@ export default function ClassPanel({
           {/* Program */}
           <div className={styles.field}>
             <label>Program</label>
-            <div className={styles.programToggle}>
-              <button
-                type="button"
-                className={`${styles.programBtn} ${program === "wellness" ? styles.programBtnActive : ""}`}
-                onClick={() => setProgram("wellness")}
-              >
-                Youth Wellness
-              </button>
-              <button
-                type="button"
-                className={`${styles.programBtn} ${program === "soccer" ? styles.programBtnActive : ""}`}
-                onClick={() => setProgram("soccer")}
-              >
-                Soccer
-              </button>
-            </div>
+            <select
+              value={program}
+              onChange={(e) => setProgram(e.target.value)}
+            >
+              {PROGRAMS.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Days */}
@@ -752,6 +802,25 @@ export default function ClassPanel({
             />
           </div>
 
+          {/* Instructors needed */}
+          <div className={styles.field}>
+            <label>Instructors needed</label>
+            <div className={styles.segmentedControl} style={{ width: '100%' }}>
+              {[1, 2, 3, 4].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={`${styles.segmentBtn} ${instructorsNeeded === n ? styles.segmentBtnActive : ""}`}
+                  onClick={() => setInstructorsNeeded(n)}
+                  disabled={loading}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <span className={styles.hint}>Bigger classes can have up to 4.</span>
+          </div>
+
           {/* Session count preview */}
           {sessionPreview && sessionPreview.occurrences.length > 0 && (
             <div className={styles.sessionPreview}>
@@ -818,24 +887,6 @@ export default function ClassPanel({
                 <h4>Instructors</h4>
               )}
 
-              {/* Instructors needed selector */}
-              <div className={styles.instructorsNeededRow}>
-                <span className={styles.slotLabel}>Instructors needed</span>
-                <div className={styles.segmentedControl}>
-                  {[1, 2, 3, 4].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      className={`${styles.segmentBtn} ${instructorsNeeded === n ? styles.segmentBtnActive : ""}`}
-                      onClick={() => setInstructorsNeeded(n)}
-                      disabled={loading}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Dynamic instructor slots */}
               {slotAssignments.map(({ slot, assignment }) => (
                 <div key={slot} className={styles.instructorSlot}>
@@ -889,27 +940,111 @@ export default function ClassPanel({
                 <div className={styles.instructorPicker}>
                   <div className={styles.pickerHeader}>
                     <span>Select instructor</span>
-                    <button onClick={() => setShowInstructorPicker(null)}>Cancel</button>
+                    <button onClick={handleClosePicker}>Cancel</button>
+                  </div>
+                  <div className={styles.pickerSearch}>
+                    <input
+                      type="text"
+                      placeholder="Search by name..."
+                      value={instructorSearch}
+                      onChange={(e) => setInstructorSearch(e.target.value)}
+                      autoFocus
+                    />
                   </div>
                   <div className={styles.instructorList}>
-                    {instructors.length === 0 ? (
+                    {instructorFitLoading ? (
+                      <p className={styles.noInstructors}>Loading...</p>
+                    ) : instructorFitData ? (
+                      <>
+                        {/* Recommended group */}
+                        {instructorFitData.recommended?.filter(
+                          (i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase())
+                        ).length > 0 && (
+                          <>
+                            <div className={styles.pickerGroupLabel}>Recommended</div>
+                            {instructorFitData.recommended
+                              .filter((i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase()))
+                              .map((instructor) => (
+                                <button
+                                  key={instructor.id}
+                                  className={styles.instructorOption}
+                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                                  disabled={loading}
+                                >
+                                  <span className={styles.instructorInitial}>
+                                    {instructor.name?.charAt(0)}
+                                  </span>
+                                  <span className={styles.instructorNameCol}>
+                                    <span>{instructor.name}</span>
+                                    <span className={styles.instructorReason}>{instructor.reason}</span>
+                                  </span>
+                                  <span className={`${styles.fitPill} ${styles[`pill_${instructor.pillColor}`]}`}>
+                                    {instructor.pill}
+                                  </span>
+                                </button>
+                              ))}
+                          </>
+                        )}
+
+                        {/* Everyone else group */}
+                        {instructorFitData.others?.filter(
+                          (i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase())
+                        ).length > 0 && (
+                          <>
+                            <div className={styles.pickerGroupLabel}>Everyone else</div>
+                            {instructorFitData.others
+                              .filter((i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase()))
+                              .map((instructor) => (
+                                <button
+                                  key={instructor.id}
+                                  className={styles.instructorOption}
+                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                                  disabled={loading}
+                                >
+                                  <span className={styles.instructorInitial}>
+                                    {instructor.name?.charAt(0)}
+                                  </span>
+                                  <span className={styles.instructorNameCol}>
+                                    <span>{instructor.name}</span>
+                                    <span className={styles.instructorReason}>{instructor.reason}</span>
+                                  </span>
+                                  <span className={`${styles.fitPill} ${styles[`pill_${instructor.pillColor}`]}`}>
+                                    {instructor.pill}
+                                  </span>
+                                </button>
+                              ))}
+                          </>
+                        )}
+
+                        {/* No results */}
+                        {instructorFitData.recommended?.filter(
+                          (i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase())
+                        ).length === 0 &&
+                          instructorFitData.others?.filter(
+                            (i) => !instructorSearch || i.name.toLowerCase().includes(instructorSearch.toLowerCase())
+                          ).length === 0 && (
+                            <p className={styles.noInstructors}>No instructors match your search</p>
+                          )}
+                      </>
+                    ) : instructors.length === 0 ? (
                       <p className={styles.noInstructors}>No instructors available</p>
                     ) : (
-                      instructors.map((instructor) => (
-                        <button
-                          key={instructor.id}
-                          className={styles.instructorOption}
-                          onClick={() =>
-                            handleAssignInstructor(instructor.id, showInstructorPicker)
-                          }
-                          disabled={loading}
-                        >
-                          <span className={styles.instructorInitial}>
-                            {instructor.full_name?.charAt(0)}
-                          </span>
-                          <span>{instructor.full_name}</span>
-                        </button>
-                      ))
+                      // Fallback to simple list if API failed
+                      instructors
+                        .filter((i) => !instructorSearch || i.full_name.toLowerCase().includes(instructorSearch.toLowerCase()))
+                        .map((instructor) => (
+                          <button
+                            key={instructor.id}
+                            className={styles.instructorOption}
+                            onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                            disabled={loading}
+                          >
+                            <span className={styles.instructorInitial}>
+                              {instructor.full_name?.charAt(0)}
+                            </span>
+                            <span>{instructor.full_name}</span>
+                          </button>
+                        ))
                     )}
                   </div>
                 </div>
