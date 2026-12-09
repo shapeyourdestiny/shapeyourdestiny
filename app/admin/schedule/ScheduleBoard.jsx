@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import styles from "./ScheduleBoard.module.css";
 import BottomSheet from "../components/BottomSheet";
-import AddClassModal from "./AddClassModal";
+import ClassFormModal from "@/app/admin/components/ClassFormModal";
 import WeekSummary from "./WeekSummary";
 import SlotMenu from "./SlotMenu";
 import MarkOutModal from "./MarkOutModal";
@@ -1308,11 +1308,15 @@ export default function ScheduleBoard({ initialData }) {
       </BottomSheet>
 
       {/* Add Class modal */}
-      <AddClassModal
+      <ClassFormModal
         open={addClassOpen}
         onClose={() => setAddClassOpen(false)}
-        data={data}
-        onDataChange={refreshData}
+        mode="add"
+        districts={data.districts || []}
+        holidays={data.holidays || []}
+        programOffDays={data.programOffDays || []}
+        instructors={data.instructors || []}
+        onSave={refreshData}
       />
 
       {/* Slot Menu popover */}
