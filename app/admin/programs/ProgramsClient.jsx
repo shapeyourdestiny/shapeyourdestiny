@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import styles from "./ProgramsClient.module.css";
 import ClassPanel from "./ClassPanel";
+import ClassFormModal from "../components/ClassFormModal";
 import SchoolPanel from "./SchoolPanel";
 import ConfirmModal from "./ConfirmModal";
 import DayOffImpactModal from "./DayOffImpactModal";
@@ -1203,8 +1204,25 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
         </div>
       )}
 
-      {/* Class panel */}
-      {classPanel && (
+      {/* Class panel - Add mode uses ClassFormModal, Edit mode uses ClassPanel */}
+      {classPanel && classPanel.mode === "create" && (
+        <ClassFormModal
+          open={true}
+          mode="add"
+          districts={data.districts}
+          holidays={data.holidays || []}
+          programOffDays={programOffDays}
+          instructors={data.instructors || []}
+          prefilledDistrictId={classPanel.districtId || null}
+          prefilledSchoolId={classPanel.schoolId || null}
+          onClose={() => setClassPanel(null)}
+          onSave={async () => {
+            await refreshData();
+            showSaved();
+          }}
+        />
+      )}
+      {classPanel && classPanel.mode === "edit" && (
         <ClassPanel
           {...classPanel}
           data={data}
