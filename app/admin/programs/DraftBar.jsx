@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import styles from "./DraftBar.module.css";
 import { getDraftStats } from "@/lib/schedule/effective-assignments";
 
@@ -22,6 +22,39 @@ function formatTimeAgo(dateStr) {
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays === 1) return "yesterday";
   return `${diffDays}d ago`;
+}
+
+// Hook to safely compute time-ago only on client (avoids hydration mismatch)
+// Uses requestAnimationFrame to defer setState (satisfies react-hooks/set-state-in-effect)
+function useTimeAgo(dateStr) {
+  const [timeAgo, setTimeAgo] = useState("");
+  const mountedRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    // Defer initial setState to avoid sync setState in effect warning
+    const rafId = requestAnimationFrame(() => {
+      if (mountedRef.current) {
+        setTimeAgo(formatTimeAgo(dateStr));
+      }
+    });
+
+    // Update every minute
+    const interval = setInterval(() => {
+      if (mountedRef.current) {
+        setTimeAgo(formatTimeAgo(dateStr));
+      }
+    }, 60000);
+
+    return () => {
+      mountedRef.current = false;
+      cancelAnimationFrame(rafId);
+      clearInterval(interval);
+    };
+  }, [dateStr]);
+
+  return timeAgo;
 }
 
 export default function DraftBar({
@@ -49,6 +82,9 @@ export default function DraftBar({
     return sorted[0];
   }, [drafts]);
 
+  // Must call hooks before any early returns
+  const lastModifiedTime = useTimeAgo(lastDraft?.updated_at || lastDraft?.created_at);
+
   if (drafts.length === 0) {
     return null;
   }
@@ -56,7 +92,6 @@ export default function DraftBar({
   const changeText = pluralize(drafts.length, "change");
   const instructorText = pluralize(stats.instructors, "instructor");
   const lastModifier = lastDraft?.creator?.full_name || "Unknown";
-  const lastModifiedTime = formatTimeAgo(lastDraft?.updated_at || lastDraft?.created_at);
 
   return (
     <div className={styles.draftBar}>
