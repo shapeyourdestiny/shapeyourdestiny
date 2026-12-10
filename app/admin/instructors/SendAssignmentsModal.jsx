@@ -39,7 +39,7 @@ export default function SendAssignmentsModal({
   warnings = [],
   onApply,
   applying = false,
-  season = "Spring 2025",
+  season = "Spring 2027",
 }) {
   const [selectedInstructors, setSelectedInstructors] = useState(() => new Set());
   const [sendEmails, setSendEmails] = useState(true);

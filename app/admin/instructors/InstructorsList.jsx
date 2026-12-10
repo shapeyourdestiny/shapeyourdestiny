@@ -784,7 +784,7 @@ export default function InstructorsList({
         warnings={[]}
         onApply={handleApplyDrafts}
         applying={applying}
-        season="Spring 2025"
+        season="Spring 2027"
       />
     </div>
   );
