@@ -513,6 +513,12 @@
   color: var(--ink-soft);
 }
 
+.coInstructorsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .coTeacherActions {
   display: flex;
   gap: 8px;
@@ -696,4 +702,30 @@
 
 .showAllBtn:hover {
   background: var(--tint-deep);
+}
+
+.calendarSyncLink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 20px;
+  margin-top: 12px;
+  background: var(--navy);
+  color: #fff;
+  border-radius: 999px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.calendarSyncLink:hover {
+  background: var(--navy-deep);
+}
+
+.calendarSyncLink svg {
+  width: 18px;
+  height: 18px;
 }

@@ -239,9 +239,9 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
             <div className={styles.nextAddress}>{nextSession.school.address}</div>
           )}
 
-          {nextSession.coTeacher && (
+          {nextSession.coInstructors?.length > 0 && (
             <div className={styles.nextCoTeacher}>
-              Teaching with {nextSession.coTeacher.name}
+              Teaching with {nextSession.coInstructors.map((i) => i.name).join(", ")}
             </div>
           )}
 
@@ -424,9 +424,9 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
                     {formatDateRange(cls.startDate, cls.endDate)}
                   </div>
 
-                  {cls.coTeacher && (
+                  {cls.coInstructors?.length > 0 && (
                     <div className={styles.classCoTeacher}>
-                      With {cls.coTeacher.name}
+                      With {cls.coInstructors.map((i) => i.name).join(", ")}
                     </div>
                   )}
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import styles from "./ClassDetailsSheet.module.css";
 import { getDirectionsUrl } from "@/lib/maps";
 import { programLabel } from "@/lib/programs";
@@ -48,7 +49,7 @@ export default function ClassDetailsSheet({ classData, onClose }) {
     targetSessions,
     sessionsDone,
     totalSessions,
-    coTeacher,
+    coInstructors = [],
     upcoming,
   } = classData;
 
@@ -68,9 +69,10 @@ export default function ClassDetailsSheet({ classData, onClose }) {
   const hasPhone = !!school.officePhone;
   const showInstructionsBox = hasInstructions || hasContact || hasPhone;
 
-  // Upcoming dates
-  const visibleDates = showAllDates ? upcoming : upcoming.slice(0, 5);
-  const hasMoreDates = upcoming.length > 5;
+  // Upcoming dates - show all by default, collapse if more than 10
+  const COLLAPSED_LIMIT = 10;
+  const visibleDates = showAllDates ? upcoming : upcoming.slice(0, COLLAPSED_LIMIT);
+  const hasMoreDates = upcoming.length > COLLAPSED_LIMIT;
   const lastDate = upcoming.length > 0 ? upcoming[upcoming.length - 1].date : null;
 
   // Handle close
@@ -303,53 +305,57 @@ export default function ClassDetailsSheet({ classData, onClose }) {
           )}
 
           {/* Teaching With */}
-          {coTeacher && (
+          {coInstructors.length > 0 && (
             <div className={styles.section}>
               <h3 className={styles.sectionLabel}>TEACHING WITH</h3>
-              <div className={styles.coTeacherCard}>
-                <div className={styles.coTeacherInfo}>
-                  {coTeacher.avatarUrl ? (
-                    <Image
-                      src={coTeacher.avatarUrl}
-                      alt={coTeacher.name}
-                      width={44}
-                      height={44}
-                      className={styles.coTeacherAvatar}
-                    />
-                  ) : (
-                    <div className={styles.coTeacherInitial}>
-                      {coTeacher.name?.charAt(0)?.toUpperCase() || "?"}
+              <div className={styles.coInstructorsList}>
+                {coInstructors.map((instructor) => (
+                  <div key={instructor.id} className={styles.coTeacherCard}>
+                    <div className={styles.coTeacherInfo}>
+                      {instructor.avatarUrl ? (
+                        <Image
+                          src={instructor.avatarUrl}
+                          alt={instructor.name}
+                          width={44}
+                          height={44}
+                          className={styles.coTeacherAvatar}
+                        />
+                      ) : (
+                        <div className={styles.coTeacherInitial}>
+                          {instructor.name?.charAt(0)?.toUpperCase() || "?"}
+                        </div>
+                      )}
+                      <div className={styles.coTeacherText}>
+                        <span className={styles.coTeacherName}>{instructor.name}</span>
+                        <span className={styles.coTeacherRole}>Co-instructor</span>
+                      </div>
                     </div>
-                  )}
-                  <div className={styles.coTeacherText}>
-                    <span className={styles.coTeacherName}>{coTeacher.name}</span>
-                    <span className={styles.coTeacherRole}>Co-instructor</span>
+                    {instructor.phone && (
+                      <div className={styles.coTeacherActions}>
+                        <a
+                          href={`sms:${formatPhoneDigits(instructor.phone)}`}
+                          className={styles.contactBtn}
+                          aria-label={`Text ${instructor.name}`}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+                          </svg>
+                          Text
+                        </a>
+                        <a
+                          href={`tel:${formatPhoneDigits(instructor.phone)}`}
+                          className={styles.contactBtn}
+                          aria-label={`Call ${instructor.name}`}
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z" />
+                          </svg>
+                          Call
+                        </a>
+                      </div>
+                    )}
                   </div>
-                </div>
-                {coTeacher.phone && (
-                  <div className={styles.coTeacherActions}>
-                    <a
-                      href={`sms:${formatPhoneDigits(coTeacher.phone)}`}
-                      className={styles.contactBtn}
-                      aria-label={`Text ${coTeacher.name}`}
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
-                      </svg>
-                      Text
-                    </a>
-                    <a
-                      href={`tel:${formatPhoneDigits(coTeacher.phone)}`}
-                      className={styles.contactBtn}
-                      aria-label={`Call ${coTeacher.name}`}
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z" />
-                      </svg>
-                      Call
-                    </a>
-                  </div>
-                )}
+                ))}
               </div>
             </div>
           )}
@@ -410,6 +416,13 @@ export default function ClassDetailsSheet({ classData, onClose }) {
                   {isOngoing ? "Show more" : `Show all to ${formatDateShort(lastDate)}`}
                 </button>
               )}
+              <Link href="/instructor/profile" className={styles.calendarSyncLink} onClick={onClose}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
+                Add all classes to your calendar
+              </Link>
             </div>
           )}
         </div>
