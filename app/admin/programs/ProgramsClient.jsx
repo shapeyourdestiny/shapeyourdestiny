@@ -1836,12 +1836,12 @@ function SchoolCard({ school, progressMap, drafts, effectiveMap, availabilityMap
 }
 
 // Class row - redesigned with 4-column layout
-function ClassRow({ cls, progress, drafts = [], effectiveMap, availabilityMap = {}, onClick, onDelete, isFirst }) {
+function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityMap = {}, onClick, onDelete, isFirst }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const isEnded = progress.status === "ended";
-  const isStartingSoon = progress.status === "starts_soon";
+  const isEnded = progress?.status === "ended";
+  const isStartingSoon = progress?.status === "starts_soon";
   const program = cls.program || "wellness";
 
   // Memoize days array to prevent dependency issues
@@ -1957,9 +1957,9 @@ function ClassRow({ cls, progress, drafts = [], effectiveMap, availabilityMap = 
   if (isStartingSoon) {
     dateDisplay = `Starts ${formatDateShort(cls.start_date)}`;
   } else if (isEnded) {
-    dateDisplay = `Ended ${formatDateShort(progress.endDate || cls.start_date)}`;
-  } else if (progress.totalSessions) {
-    dateDisplay = `Ends ${formatDateShort(progress.endDate)}`;
+    dateDisplay = `Ended ${formatDateShort(progress?.endDate || cls.start_date)}`;
+  } else if (progress?.totalSessions) {
+    dateDisplay = `Ends ${formatDateShort(progress?.endDate)}`;
   } else {
     dateDisplay = `Ongoing since ${formatDateShort(cls.start_date)}`;
   }
@@ -2105,16 +2105,16 @@ function ClassRow({ cls, progress, drafts = [], effectiveMap, availabilityMap = 
           <span className={`${styles.dateDisplay} ${isStartingSoon ? styles.dateStartsSoon : ""}`}>
             {dateDisplay}
           </span>
-          {progress.totalSessions && !isStartingSoon && (
+          {progress?.totalSessions && !isStartingSoon && (
             <div className={styles.progressRow}>
               <div className={styles.progressBarSmall}>
                 <div
                   className={styles.progressFill}
-                  style={{ width: `${Math.min(100, (progress.sessionsDone / progress.totalSessions) * 100)}%` }}
+                  style={{ width: `${Math.min(100, ((progress?.sessionsDone || 0) / progress.totalSessions) * 100)}%` }}
                 />
               </div>
               <span className={styles.sessionCount}>
-                {progress.sessionsDone} of {progress.totalSessions}
+                {progress?.sessionsDone || 0} of {progress?.totalSessions}
               </span>
             </div>
           )}
