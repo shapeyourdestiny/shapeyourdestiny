@@ -23,10 +23,8 @@ import {
   syncBlockInstructorsAction,
   clearAllDraftsAction,
 } from "@/lib/schedule/actions";
-import { getEffectiveAssignments } from "@/lib/schedule/effective-assignments";
-import { slotsForClass, INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
-import { classTimesVary, getTimeForDay, getEndTimeForDay } from "@/lib/schedule/class-times";
-import { fitsClass } from "@/lib/availability/match";
+import { getEffectiveAssignments, getClassDayLines, getShortName, classNeedsInstructors } from "@/lib/schedule/effective-assignments";
+import { INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 import DraftBar from "@/app/admin/components/DraftBar";
 import SendAssignmentsModal from "../instructors/SendAssignmentsModal";
 import DeleteClassModal from "./DeleteClassModal";
@@ -78,13 +76,6 @@ function getAvatarColor(name) {
   if (!name) return AVATAR_COLORS[0];
   const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
-}
-
-function getShortName(fullName) {
-  if (!fullName) return "";
-  const parts = fullName.trim().split(" ");
-  if (parts.length === 1) return parts[0];
-  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
 }
 
 export default function ProgramsClient({
@@ -210,19 +201,10 @@ export default function ProgramsClient({
     return getEffectiveAssignments(allClasses, drafts);
   }, [classMap, drafts]);
 
-  // Helper to check if class needs an instructor (considering drafts)
+  // Helper to check if class needs an instructor (considering drafts, per-day)
   const classNeedsInstructor = useCallback((cls) => {
-    const slots = slotsForClass(cls);
     const classEffective = effectiveMap.get(cls.id) || {};
-
-    for (const slot of slots) {
-      const slotState = classEffective[slot];
-      // If slot is empty or being removed, it needs an instructor
-      if (!slotState || slotState.status === "empty" || slotState.status === "draft-remove") {
-        return true;
-      }
-    }
-    return false;
+    return classNeedsInstructors(cls, classEffective);
   }, [effectiveMap]);
 
   // Helper to check if class is in draft state
@@ -1850,8 +1832,8 @@ function SchoolCard({ school, progressMap, drafts, effectiveMap, availabilityMap
   );
 }
 
-// Class row - redesigned with 4-column layout
-function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityMap = {}, onClick, onDelete, isFirst }) {
+// Class row - redesigned with day table layout
+function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityMap: _availabilityMap = {}, onClick, onDelete, isFirst }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -1859,113 +1841,91 @@ function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityM
   const isStartingSoon = progress?.status === "starts_soon";
   const program = cls.program || "wellness";
 
-  // Memoize days array to prevent dependency issues
-  const days = useMemo(() => cls.days || [], [cls.days]);
-
   // Check if this class has any drafts
   const classDrafts = useMemo(() => drafts.filter((d) => d.class_id === cls.id), [drafts, cls.id]);
   const hasDrafts = classDrafts.length > 0;
 
-  // Get effective assignments for this class (memoized)
+  // Get effective assignments for this class
   const classEffective = useMemo(() => effectiveMap?.get(cls.id) || {}, [effectiveMap, cls.id]);
 
-  // Check if times vary by day
-  const timesVary = classTimesVary(cls);
+  // Build day lines (merges days with same time and team)
+  const dayLines = useMemo(() => getClassDayLines(cls, classEffective), [cls, classEffective]);
 
-  // Build time display - per-day or single line
-  const timeLines = useMemo(() => {
-    if (!timesVary) {
-      // All days same time - single line
-      const startTime = cls.time || "";
-      const endTime = cls.end_time || "";
-      const dayStr = days.join(" · ");
-      return [{ days: dayStr, time: startTime, endTime }];
+  // Calculate overall staffing summary
+  const { summaryText, summaryClass } = useMemo(() => {
+    const instructorsNeeded = cls.instructors_needed || 1;
+    let totalOpen = 0;
+    const shortDays = [];
+
+    for (const line of dayLines) {
+      if (line.openCount > 0) {
+        totalOpen += line.openCount;
+        shortDays.push(...line.days);
+      }
     }
 
-    // Times vary - show per-day
-    return days.map((day) => ({
-      days: day.toUpperCase(),
-      time: getTimeForDay(cls, day),
-      endTime: getEndTimeForDay(cls, day),
-    }));
-  }, [cls, days, timesVary]);
-
-  // Get slots for this class
-  const slots = useMemo(() => slotsForClass(cls), [cls]);
-  const instructorsNeeded = cls.instructors_needed || 1;
-
-  // Build instructor display data with effective states
-  const instructorDisplays = useMemo(() => {
-    const displays = [];
-
-    for (const slot of slots) {
-      const slotState = classEffective[slot];
-
-      if (!slotState || slotState.status === "empty") {
-        // Open spot
-        displays.push({ type: "open", slot });
-      } else if (slotState.status === "draft-new") {
-        // Draft assignment (new)
-        displays.push({
-          type: "draft",
-          slot,
-          profile: slotState.profile,
-          profileId: slotState.profileId,
-        });
-      } else if (slotState.status === "draft-replace") {
-        // Draft replacement
-        displays.push({
-          type: "draft",
-          slot,
-          profile: slotState.profile,
-          profileId: slotState.profileId,
-        });
-      } else if (slotState.status === "draft-remove") {
-        // Being removed - show as open
-        displays.push({ type: "open", slot });
+    if (totalOpen === 0) {
+      // Fully staffed
+      if (dayLines.length === 1) {
+        return {
+          summaryText: `${instructorsNeeded} of ${instructorsNeeded} staffed`,
+          summaryClass: styles.summaryOk,
+        };
+      } else if (dayLines.length === 2) {
+        return {
+          summaryText: `${instructorsNeeded} of ${instructorsNeeded} both days`,
+          summaryClass: styles.summaryOk,
+        };
       } else {
-        // Confirmed
-        displays.push({
-          type: "confirmed",
-          slot,
-          profile: slotState.profile,
-          profileId: slotState.profileId,
-        });
+        return {
+          summaryText: `${instructorsNeeded} of ${instructorsNeeded} every day`,
+          summaryClass: styles.summaryOk,
+        };
       }
     }
 
-    return displays;
-  }, [slots, classEffective]);
+    // Some days short
+    if (shortDays.length === 1) {
+      const shortDay = shortDays[0];
+      const shortLine = dayLines.find((l) => l.days.includes(shortDay));
+      return {
+        summaryText: `${shortDay} needs ${shortLine?.openCount || totalOpen}`,
+        summaryClass: styles.summaryNeed,
+      };
+    }
 
-  // Count assigned vs needed
-  const assignedCount = instructorDisplays.filter((d) => d.type !== "open").length;
-  const needsMore = assignedCount < instructorsNeeded;
-  const openSlots = instructorsNeeded - assignedCount;
+    // Multiple days short
+    return {
+      summaryText: `${totalOpen} spots open`,
+      summaryClass: styles.summaryNeed,
+    };
+  }, [dayLines, cls.instructors_needed]);
 
-  // Check for outside hours warnings
-  const outsideHoursNotes = useMemo(() => {
-    const notes = [];
-    for (const disp of instructorDisplays) {
-      if (disp.type === "open" || !disp.profileId) continue;
+  // Build a set of profileIds that appear on ALL days (for highlight logic)
+  const profilesOnAllDays = useMemo(() => {
+    if (dayLines.length <= 1) return new Set();
 
-      const avail = availabilityMap[disp.profileId];
-      if (!avail) continue;
+    // Get profile IDs from each day line
+    const dayProfileSets = dayLines.map((line) => {
+      const ids = new Set();
+      for (const slot of line.team) {
+        if (slot.profileId) ids.add(slot.profileId);
+      }
+      return ids;
+    });
 
-      const result = fitsClass(avail, cls);
-      if (result.status === "partial" && result.missDays?.length > 0) {
-        notes.push({
-          name: disp.profile?.full_name?.split(" ")[0] || "Instructor",
-          days: result.missDays,
-        });
-      } else if (result.status === "none") {
-        notes.push({
-          name: disp.profile?.full_name?.split(" ")[0] || "Instructor",
-          days: days,
-        });
+    // Find intersection
+    const allDaysSet = new Set(dayProfileSets[0]);
+    for (let i = 1; i < dayProfileSets.length; i++) {
+      for (const id of allDaysSet) {
+        if (!dayProfileSets[i].has(id)) {
+          allDaysSet.delete(id);
+        }
       }
     }
-    return notes;
-  }, [instructorDisplays, availabilityMap, cls, days]);
+
+    return allDaysSet;
+  }, [dayLines]);
 
   // Date display
   let dateDisplay = "";
@@ -1979,30 +1939,6 @@ function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityM
     dateDisplay = `Ongoing since ${formatDateShort(cls.start_date)}`;
   }
 
-  // Hours per day display (if times vary)
-  const hoursDisplay = useMemo(() => {
-    if (!timesVary) return null;
-    const parts = days.map((day) => {
-      const startTime = getTimeForDay(cls, day);
-      const endTime = getEndTimeForDay(cls, day);
-      if (startTime && endTime) {
-        const startMins = parseTimeToMinutes(startTime);
-        const endMins = parseTimeToMinutes(endTime);
-        if (startMins != null && endMins != null) {
-          const h = Math.round((endMins - startMins) / 60 * 10) / 10;
-          return `${day} ${h} hr${h !== 1 ? "s" : ""}`;
-        }
-      }
-      return null;
-    }).filter(Boolean);
-    return parts.length > 0 ? parts.join(" · ") : null;
-  }, [cls, days, timesVary]);
-
-  // Staffing status text
-  const staffingText = needsMore
-    ? `${openSlots} of ${instructorsNeeded} open`
-    : `${assignedCount} of ${instructorsNeeded} staffed`;
-
   // Close menu on outside click
   useEffect(() => {
     if (!menuOpen) return;
@@ -2015,18 +1951,15 @@ function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityM
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [menuOpen]);
 
-  // Helper to parse time for hours calc
-  function parseTimeToMinutes(timeStr) {
-    if (!timeStr) return null;
-    const match12 = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-    if (match12) {
-      let hours = parseInt(match12[1], 10);
-      const minutes = parseInt(match12[2], 10);
-      const ampm = match12[3]?.toLowerCase();
-      if (ampm === "pm" && hours !== 12) hours += 12;
-      if (ampm === "am" && hours === 12) hours = 0;
-      return hours * 60 + minutes;
-    }
+  // Format time for display (e.g., "3:00pm" -> "3:00 PM", remove leading zeros where appropriate)
+  const formatTimeDisplay = (time) => {
+    if (!time) return "";
+    // Convert "3:00pm" to "3:00 PM"
+    return time.replace(/(am|pm)$/i, (m) => " " + m.toUpperCase());
+  };
+
+  // Hide if ended and we're not in ended view
+  if (isEnded && progress?.status !== "ended") {
     return null;
   }
 
@@ -2038,112 +1971,109 @@ function ClassRow({ cls, progress = {}, drafts = [], effectiveMap, availabilityM
         className={styles.classRow}
         onClick={onClick}
       >
-        {/* Column 1: Program and times */}
-        <div className={styles.classCol1}>
-          <div className={styles.classFirstLine}>
-            <span
-              className={styles.programLabel}
-              style={{ color: programColor(program) }}
-            >
-              {programShort(program)}
-            </span>
-            {hasDrafts && (
-              <span className={styles.draftTag}>Draft · not sent</span>
-            )}
-          </div>
-          <div className={styles.timeLines}>
-            {timeLines.map((line, idx) => (
-              <div key={idx} className={styles.timeLine}>
-                <span className={styles.timeDays}>{line.days}</span>
-                <span className={styles.timeRange}>
-                  {line.time}
-                  {line.endTime && ` to ${line.endTime}`}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Column 2: Instructors */}
-        <div className={styles.classCol2}>
-          <div className={styles.instructorStack}>
-            {instructorDisplays.slice(0, instructorsNeeded).map((disp) => {
-              if (disp.type === "open") {
-                return (
-                  <span key={disp.slot} className={styles.avatarOpen}>+</span>
-                );
-              }
-
-              // Check if outside hours
-              const isOutsideHours = outsideHoursNotes.some(
-                (n) => n.name === disp.profile?.full_name?.split(" ")[0]
-              );
-
-              const avatarClass = disp.type === "draft"
-                ? styles.avatarDraft
-                : isOutsideHours
-                  ? styles.avatarWarn
-                  : styles.avatar;
-
-              return (
-                <span
-                  key={disp.slot}
-                  className={avatarClass}
-                  style={disp.type === "confirmed" && !isOutsideHours ? { background: getAvatarColor(disp.profile?.full_name) } : undefined}
-                >
-                  {disp.profile?.full_name?.charAt(0) || "?"}
-                </span>
-              );
-            })}
-            <span className={styles.instructorNames}>
-              {instructorDisplays
-                .filter((d) => d.type !== "open")
-                .map((d) => getShortName(d.profile?.full_name))
-                .join(", ")}
-            </span>
-          </div>
-          {needsMore && (
-            <div className={styles.needsInstructor}>
-              <span className={styles.alertDot} />
-              Needs {openSlots} more · {assignedCount} of {instructorsNeeded}
-            </div>
-          )}
-          {outsideHoursNotes.length > 0 && (
-            <div className={styles.outsideHoursNote}>
-              {outsideHoursNotes.map((n) => `${n.name} is outside hours ${n.days.join(", ")}`).join("; ")}
-            </div>
-          )}
-        </div>
-
-        {/* Column 3: Dates and staffing */}
-        <div className={styles.classCol3}>
-          <span className={`${styles.dateDisplay} ${isStartingSoon ? styles.dateStartsSoon : ""}`}>
-            {dateDisplay}
+        {/* Top line: program, draft tag, date, summary */}
+        <div className={styles.classTopLine}>
+          <span
+            className={styles.classProgramLabel}
+            style={{ color: programColor(program) }}
+          >
+            {programShort(program)}
           </span>
-          {progress?.totalSessions && !isStartingSoon && (
-            <div className={styles.progressRow}>
-              <div className={styles.progressBarSmall}>
-                <div
-                  className={styles.progressFill}
-                  style={{ width: `${Math.min(100, ((progress?.sessionsDone || 0) / progress.totalSessions) * 100)}%` }}
-                />
-              </div>
-              <span className={styles.sessionCount}>
-                {progress?.sessionsDone || 0} of {progress?.totalSessions}
+          {hasDrafts && (
+            <span className={styles.classDraftTag}>Draft · not sent</span>
+          )}
+          <span className={styles.classDateMeta}>{dateDisplay}</span>
+          <span className={`${styles.classStaffingSummary} ${summaryClass}`}>
+            {summaryText}
+          </span>
+        </div>
+
+        {/* Day table */}
+        <div className={styles.dayTable}>
+          {dayLines.map((line, idx) => (
+            <div key={idx} className={styles.dayRow}>
+              {/* Day label */}
+              <span className={styles.dayLabel}>{line.dayLabel}</span>
+
+              {/* Time + duration */}
+              <span className={styles.dayTime}>
+                {formatTimeDisplay(line.startTime)} to {formatTimeDisplay(line.endTime)}
+                <span className={styles.dayDuration}>
+                  {line.durationHours} hr{line.durationHours !== 1 ? "s" : ""}
+                </span>
+              </span>
+
+              {/* Team: avatars + names */}
+              <span className={styles.dayTeam}>
+                <span className={styles.dayAvatars}>
+                  {line.team.map((slot, slotIdx) => {
+                    if (slot.status === "empty") {
+                      return (
+                        <span key={slotIdx} className={`${styles.dayAvatar} ${styles.dayAvatarOpen}`}>+</span>
+                      );
+                    }
+
+                    const isDraft = slot.status === "draft-new" || slot.status === "draft-replace";
+                    const avatarClass = isDraft
+                      ? `${styles.dayAvatar} ${styles.dayAvatarDraft}`
+                      : `${styles.dayAvatar} ${styles.dayAvatarConfirmed}`;
+
+                    return (
+                      <span key={slotIdx} className={avatarClass}>
+                        {slot.profile?.full_name?.charAt(0) || "?"}
+                      </span>
+                    );
+                  })}
+                </span>
+                <span className={styles.dayNames}>
+                  {line.team.filter((s) => s.status !== "empty").length === 0 ? (
+                    <span className={styles.dayNobody}>No one yet</span>
+                  ) : (
+                    line.team
+                      .filter((s) => s.status !== "empty")
+                      .map((slot, i, arr) => {
+                        const name = getShortName(slot.profile?.full_name);
+                        const isOnlyThisDay = !profilesOnAllDays.has(slot.profileId);
+                        const isLast = i === arr.length - 1;
+
+                        return (
+                          <span key={i}>
+                            <span
+                              className={`${styles.dayName} ${isOnlyThisDay && dayLines.length > 1 ? styles.dayNameHighlight : ""}`}
+                            >
+                              {name}
+                            </span>
+                            {!isLast && ", "}
+                          </span>
+                        );
+                      })
+                  )}
+                </span>
+              </span>
+
+              {/* Status pill */}
+              <span className={line.isStaffed ? `${styles.dayStatus} ${styles.dayStatusOk}` : `${styles.dayStatus} ${styles.dayStatusNeed}`}>
+                {line.isStaffed ? (
+                  <>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                      <path d="M5 12l5 5 9-10" />
+                    </svg>
+                    Staffed
+                  </>
+                ) : (
+                  <>
+                    <span className={styles.dayStatusDot} />
+                    Needs {line.openCount}
+                  </>
+                )}
               </span>
             </div>
-          )}
-          {hoursDisplay && (
-            <span className={styles.hoursDisplay}>{hoursDisplay}</span>
-          )}
-          <span className={`${styles.staffingStatus} ${needsMore ? styles.staffingNeed : styles.staffingOk}`}>
-            {staffingText}
-          </span>
+          ))}
         </div>
 
-        {/* Column 4: Chevron */}
-        <svg className={styles.chevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <polyline points="9 18 15 12 9 6" />
+        {/* Chevron */}
+        <svg className={styles.classChevron} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 18l6-6-6-6" />
         </svg>
       </button>
 

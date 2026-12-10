@@ -294,7 +294,8 @@ export default function ClassPanel({
     }
 
     // Check per-day assignments (only if no ALL days assignment)
-    if (!allDaysState?.profileId && !allDaysState?.status) {
+    // Check per-day when: no profileId on ALL, and status is empty or missing (not draft-remove)
+    if (!allDaysState?.profileId && allDaysState?.status !== "draft-remove") {
       for (const day of classDays) {
         const dayState = byWeekday[day];
         if (dayState && dayState.profileId) {
@@ -713,6 +714,7 @@ export default function ClassPanel({
           type: "assign",
           profileId,
           slotType,
+          weekday,
           message: result.message || "This class has already started. The instructor will see this change immediately.",
         });
         return;
@@ -758,6 +760,7 @@ export default function ClassPanel({
         setPendingLiveChange({
           type: "unassign",
           slotType,
+          weekday,
           message: result.message || "This class has already started. The instructor will be removed immediately.",
         });
         return;
