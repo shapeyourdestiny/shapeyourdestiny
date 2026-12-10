@@ -270,21 +270,23 @@ export default function ClassPanel({
 
     // Check if there's an ALL days assignment
     const allDaysState = byWeekday["ALL"];
-    if (allDaysState && allDaysState.profileId && allDaysState.profile) {
+    if (allDaysState && allDaysState.profileId) {
       weekdayAssignments.push({
         weekday: null,
         weekdayLabel: "All days",
         profile: allDaysState.profile,
+        profileId: allDaysState.profileId,
         isDraft: allDaysState.status === "draft-new" || allDaysState.status === "draft-replace",
         isRemoving: false,
         previousProfile: allDaysState.previousProfile,
       });
-    } else if (allDaysState?.status === "draft-remove" && allDaysState.previousProfile) {
-      // Only add remove entry if we have the previous profile to display
+    } else if (allDaysState?.status === "draft-remove") {
+      // Add remove entry
       weekdayAssignments.push({
         weekday: null,
         weekdayLabel: "All days",
         profile: null,
+        profileId: null,
         isDraft: true,
         isRemoving: true,
         previousProfile: allDaysState.previousProfile,
@@ -295,21 +297,23 @@ export default function ClassPanel({
     if (!allDaysState?.profileId && !allDaysState?.status) {
       for (const day of classDays) {
         const dayState = byWeekday[day];
-        if (dayState && dayState.profileId && dayState.profile) {
+        if (dayState && dayState.profileId) {
           weekdayAssignments.push({
             weekday: day,
             weekdayLabel: day,
             profile: dayState.profile,
+            profileId: dayState.profileId,
             isDraft: dayState.status === "draft-new" || dayState.status === "draft-replace",
             isRemoving: false,
             previousProfile: dayState.previousProfile,
           });
-        } else if (dayState?.status === "draft-remove" && dayState.previousProfile) {
-          // Only add remove entry if we have the previous profile to display
+        } else if (dayState?.status === "draft-remove") {
+          // Add remove entry
           weekdayAssignments.push({
             weekday: day,
             weekdayLabel: day,
             profile: null,
+            profileId: null,
             isDraft: true,
             isRemoving: true,
             previousProfile: dayState.previousProfile,
@@ -1096,6 +1100,27 @@ export default function ClassPanel({
                             disabled={loading}
                           >
                             Undo
+                          </button>
+                        </div>
+                      ) : wa.profileId ? (
+                        // Fallback: we have profileId but no profile data - show loading state
+                        <div className={`${styles.assignedInstructor} ${wa.isDraft ? styles.assignedInstructorDraft : ""}`}>
+                          <span className={`${styles.instructorInitial} ${wa.isDraft ? styles.instructorInitialDraft : ""}`}>
+                            ?
+                          </span>
+                          <span className={styles.instructorName}>
+                            Loading...
+                            {hasMultipleDays && wa.weekday && (
+                              <span className={styles.weekdayBadge}>{wa.weekday}</span>
+                            )}
+                            {wa.isDraft && <span className={styles.draftBadge}>Draft</span>}
+                          </span>
+                          <button
+                            className={styles.removeBtn}
+                            onClick={() => handleUnassignInstructor(slot, wa.weekday)}
+                            disabled={loading}
+                          >
+                            Remove
                           </button>
                         </div>
                       ) : null}

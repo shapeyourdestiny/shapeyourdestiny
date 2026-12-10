@@ -2,6 +2,9 @@ import { createClient } from "@/lib/supabase/server";
 import { getDraftsAction } from "@/lib/schedule/actions";
 import { NextResponse } from "next/server";
 
+// Disable caching to ensure fresh data
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   try {
     const supabase = await createClient();
