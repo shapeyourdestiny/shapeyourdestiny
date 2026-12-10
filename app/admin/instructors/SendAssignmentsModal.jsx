@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import Image from "next/image";
 import styles from "./SendAssignmentsModal.module.css";
 import { groupDraftsByInstructor, getDraftStats } from "@/lib/schedule/effective-assignments";
+import { formatClassTimes, classTimesVary } from "@/lib/schedule/class-times";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -271,7 +272,7 @@ export default function SendAssignmentsModal({
                             {isAdded ? "+ Added" : "− Removed"}
                           </span>
                           <span className={styles.changeDetails}>
-                            {cls?.schoolName || "Class"} · {formatDaysShort(cls?.days)} {formatTime(cls?.time)}
+                            {cls?.school?.name || "Class"} · {classTimesVary(cls) ? formatClassTimes(cls) : `${formatDaysShort(cls?.days)} ${formatTime(cls?.time)}`}
                           </span>
                           {!isAdded && draft.replacedBy && (
                             <span className={styles.replacedBy}>
