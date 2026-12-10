@@ -95,6 +95,7 @@ export default function ClassPanel({
   // today - unused but passed from spread
   data,
   progressMap,
+  effectiveMap,
   onClose,
   onSave,
 }) {
@@ -251,11 +252,43 @@ export default function ClassPanel({
   const instructors = data.instructors || [];
 
   // Current assignments - get slots for this class
+  // Use effectiveMap if available to show drafts alongside confirmed
   const classSlots = slotsForClass(existingClass || { instructors_needed: instructorsNeeded });
-  const slotAssignments = classSlots.map((slot) => ({
-    slot,
-    assignment: existingClass?.assignments?.find((a) => a.slotType === slot) || null,
-  }));
+  const classEffective = effectiveMap?.get(classId) || {};
+  const slotAssignments = classSlots.map((slot) => {
+    const effectiveState = classEffective[slot];
+    // If we have effective state, use it (includes drafts)
+    if (effectiveState && effectiveState.profileId) {
+      return {
+        slot,
+        assignment: {
+          profile: effectiveState.profile,
+          slotType: slot,
+        },
+        isDraft: effectiveState.status === "draft-new" || effectiveState.status === "draft-replace",
+        isRemoving: effectiveState.status === "draft-remove",
+        previousProfile: effectiveState.previousProfile,
+      };
+    }
+    // Check for draft-remove status (slot has confirmed but being removed)
+    if (effectiveState?.status === "draft-remove") {
+      return {
+        slot,
+        assignment: null,
+        isDraft: true,
+        isRemoving: true,
+        previousProfile: effectiveState.previousProfile,
+      };
+    }
+    // Fall back to confirmed assignment
+    return {
+      slot,
+      assignment: existingClass?.assignments?.find((a) => a.slotType === slot) || null,
+      isDraft: false,
+      isRemoving: false,
+      previousProfile: null,
+    };
+  });
 
   // Back-to-back block detection
   const classBlock = useMemo(() => {
@@ -951,16 +984,17 @@ export default function ClassPanel({
               )}
 
               {/* Dynamic instructor slots */}
-              {slotAssignments.map(({ slot, assignment }) => (
-                <div key={slot} className={styles.instructorSlot}>
+              {slotAssignments.map(({ slot, assignment, isDraft, isRemoving, previousProfile }) => (
+                <div key={slot} className={`${styles.instructorSlot} ${isDraft ? styles.instructorSlotDraft : ""}`}>
                   <span className={styles.slotLabel}>{slotLabel(slot)}</span>
                   {assignment ? (
-                    <div className={styles.assignedInstructor}>
-                      <span className={styles.instructorInitial}>
+                    <div className={`${styles.assignedInstructor} ${isDraft ? styles.assignedInstructorDraft : ""}`}>
+                      <span className={`${styles.instructorInitial} ${isDraft ? styles.instructorInitialDraft : ""}`}>
                         {assignment.profile?.full_name?.charAt(0)}
                       </span>
                       <span className={styles.instructorName}>
                         {assignment.profile?.full_name}
+                        {isDraft && <span className={styles.draftBadge}>Draft</span>}
                       </span>
                       <button
                         className={styles.removeBtn}
@@ -968,6 +1002,23 @@ export default function ClassPanel({
                         disabled={loading}
                       >
                         Remove
+                      </button>
+                    </div>
+                  ) : isRemoving && previousProfile ? (
+                    <div className={`${styles.assignedInstructor} ${styles.assignedInstructorRemoving}`}>
+                      <span className={`${styles.instructorInitial} ${styles.instructorInitialRemoving}`}>
+                        {previousProfile.full_name?.charAt(0)}
+                      </span>
+                      <span className={styles.instructorName}>
+                        <s>{previousProfile.full_name}</s>
+                        <span className={styles.removingBadge}>Removing</span>
+                      </span>
+                      <button
+                        className={styles.undoBtn}
+                        onClick={() => handleAssignInstructor(previousProfile.id, slot)}
+                        disabled={loading}
+                      >
+                        Undo
                       </button>
                     </div>
                   ) : (

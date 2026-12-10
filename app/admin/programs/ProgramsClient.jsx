@@ -1425,6 +1425,7 @@ export default function ProgramsClient({
           data={data}
           progressMap={progressMap}
           today={today}
+          effectiveMap={effectiveMap}
           onClose={() => setClassPanel(null)}
           onSave={async () => {
             await refreshData();
