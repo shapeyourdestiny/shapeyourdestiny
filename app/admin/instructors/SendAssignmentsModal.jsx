@@ -241,9 +241,14 @@ export default function SendAssignmentsModal({
 
                       // Use assigned weekday to show only the specific day(s)
                       const display = formatAssignmentDisplay(cls, draft.weekday);
-                      const displayText = display.time
-                        ? `${display.days} ${display.time}`
-                        : display.days;
+                      // When times vary, display.time already includes days (e.g., "Tue 3:00pm-5:00pm")
+                      // Don't prepend days again in that case
+                      const displayText = display.hasRange && display.time.includes(display.days?.split(", ")[0])
+                        ? display.time
+                        : (display.time ? `${display.days} ${display.time}` : display.days);
+
+                      // School name might be nested (school.name) or flat (schoolName)
+                      const schoolName = cls?.school?.name || cls?.schoolName || "Class";
 
                       return (
                         <div key={i} className={styles.changeItem}>
@@ -251,7 +256,7 @@ export default function SendAssignmentsModal({
                             {isAdded ? "+ Added" : "− Removed"}
                           </span>
                           <span className={styles.changeDetails}>
-                            {cls?.school?.name || "Class"} · {displayText}
+                            {schoolName} · {displayText}
                           </span>
                           {!isAdded && draft.replacedBy && (
                             <span className={styles.replacedBy}>

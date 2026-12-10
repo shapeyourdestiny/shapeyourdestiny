@@ -237,7 +237,7 @@ export default function InstructorsList({
     setSelectedBlock(block);
   };
 
-  const handleAddToDraft = async (classId, slotType, profileId, block = null) => {
+  const handleAddToDraft = async (classId, slotType, profileId, block = null, fitDays = null) => {
     // If a block is provided, add to all classes in the block
     const targetClassIds = block?.isBlock ? block.classIds : [classId];
 
@@ -270,36 +270,52 @@ export default function InstructorsList({
     const newDrafts = [];
 
     for (const targetClassId of targetClassIds) {
-      startTransition(async () => {
-        const result = await addToDraftAction(targetClassId, slotType, profileId);
-        if (result.error) {
-          alert(result.error);
-        } else {
-          newDrafts.push({
-            id: result.draft?.id,
-            class_id: targetClassId,
+      // If fitDays provided (partial availability), create separate draft for each day
+      // Otherwise, create a single draft for all days (weekday = null)
+      const daysToAssign = fitDays && fitDays.length > 0 ? fitDays : [null];
+
+      for (const weekday of daysToAssign) {
+        startTransition(async () => {
+          const result = await addToDraftAction(targetClassId, slotType, profileId, "assign", weekday);
+          if (result.error) {
+            alert(result.error);
+          } else {
+            newDrafts.push({
+              id: result.draft?.id,
+              class_id: targetClassId,
+              slot_type: slotType,
+              weekday,
+              profile_id: profileId,
+              action: "assign",
+              profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
+            });
+          }
+        });
+      }
+    }
+
+    // Update local state for all drafts
+    // If fitDays provided, create separate entries for each day
+    const daysToAssign = fitDays && fitDays.length > 0 ? fitDays : [null];
+    setDrafts((prev) => {
+      const filtered = prev.filter(
+        (d) => !targetClassIds.includes(d.class_id) || d.slot_type !== slotType
+      );
+      const newDraftEntries = [];
+      for (const cid of targetClassIds) {
+        for (const weekday of daysToAssign) {
+          newDraftEntries.push({
+            id: `temp-${cid}-${slotType}-${weekday || "all"}`,
+            class_id: cid,
             slot_type: slotType,
+            weekday,
             profile_id: profileId,
             action: "assign",
             profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
           });
         }
-      });
-    }
-
-    // Update local state for all drafts
-    setDrafts((prev) => {
-      const filtered = prev.filter(
-        (d) => !targetClassIds.includes(d.class_id) || d.slot_type !== slotType
-      );
-      return [...filtered, ...targetClassIds.map((cid) => ({
-        id: `temp-${cid}-${slotType}`,
-        class_id: cid,
-        slot_type: slotType,
-        profile_id: profileId,
-        action: "assign",
-        profile: instructor ? { id: instructor.id, full_name: instructor.full_name } : null,
-      }))];
+      }
+      return [...filtered, ...newDraftEntries];
     });
   };
 

@@ -567,7 +567,8 @@ export default function SchedulingBoard({
       // Use the first open slot for the class
       const firstOpenSlot = openSlots(selectedClass)[0] || "instructor_1";
       // Pass selectedBlock so all classes in a back-to-back block get assigned together
-      onAddToDraft?.(selectedClass.id, firstOpenSlot, instructor.id, selectedBlock);
+      // Pass fitDays for partial fits so we can create per-day assignments
+      onAddToDraft?.(selectedClass.id, firstOpenSlot, instructor.id, selectedBlock, fitDays);
     };
 
     // Badge classes
