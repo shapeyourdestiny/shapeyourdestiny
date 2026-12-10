@@ -227,7 +227,8 @@ export default function ClassPanel({
   }, [startDate, endDate, days, holidays, allProgramOffDays, program, time]);
 
   // Instructor assignment
-  const [showInstructorPicker, setShowInstructorPicker] = useState(null); // 'instructor_1' or 'instructor_2'
+  // Now stores { slot, weekday } or null
+  const [showInstructorPicker, setShowInstructorPicker] = useState(null);
   const [instructorFitData, setInstructorFitData] = useState(null);
   const [instructorFitLoading, setInstructorFitLoading] = useState(false);
   const [instructorSearch, setInstructorSearch] = useState("");
@@ -253,42 +254,101 @@ export default function ClassPanel({
 
   // Current assignments - get slots for this class
   // Use effectiveMap if available to show drafts alongside confirmed
+  // Now supports per-weekday assignments
   const classSlots = slotsForClass(existingClass || { instructors_needed: instructorsNeeded });
   const classEffective = effectiveMap?.get(classId) || {};
+  const classDays = existingClass?.days || days || [];
+  const hasMultipleDays = classDays.length > 1;
+
+  // Build slot assignments with per-weekday support
   const slotAssignments = classSlots.map((slot) => {
-    const effectiveState = classEffective[slot];
-    // If we have effective state, use it (includes drafts)
-    if (effectiveState && effectiveState.profileId) {
-      return {
-        slot,
-        assignment: {
-          profile: effectiveState.profile,
-          slotType: slot,
-        },
-        isDraft: effectiveState.status === "draft-new" || effectiveState.status === "draft-replace",
-        isRemoving: effectiveState.status === "draft-remove",
-        previousProfile: effectiveState.previousProfile,
-      };
-    }
-    // Check for draft-remove status (slot has confirmed but being removed)
-    if (effectiveState?.status === "draft-remove") {
-      return {
-        slot,
-        assignment: null,
+    const effectiveState = classEffective[slot] || {};
+    const byWeekday = effectiveState.byWeekday || {};
+
+    // Build per-weekday assignments for this slot
+    const weekdayAssignments = [];
+
+    // Check if there's an ALL days assignment
+    const allDaysState = byWeekday["ALL"];
+    if (allDaysState && allDaysState.profileId) {
+      weekdayAssignments.push({
+        weekday: null,
+        weekdayLabel: "All days",
+        profile: allDaysState.profile,
+        isDraft: allDaysState.status === "draft-new" || allDaysState.status === "draft-replace",
+        isRemoving: false,
+        previousProfile: allDaysState.previousProfile,
+      });
+    } else if (allDaysState?.status === "draft-remove") {
+      weekdayAssignments.push({
+        weekday: null,
+        weekdayLabel: "All days",
+        profile: null,
         isDraft: true,
         isRemoving: true,
-        previousProfile: effectiveState.previousProfile,
-      };
+        previousProfile: allDaysState.previousProfile,
+      });
     }
-    // Fall back to confirmed assignment
+
+    // Check per-day assignments (only if no ALL days assignment)
+    if (!allDaysState?.profileId && !allDaysState?.status) {
+      for (const day of classDays) {
+        const dayState = byWeekday[day];
+        if (dayState && dayState.profileId) {
+          weekdayAssignments.push({
+            weekday: day,
+            weekdayLabel: day,
+            profile: dayState.profile,
+            isDraft: dayState.status === "draft-new" || dayState.status === "draft-replace",
+            isRemoving: false,
+            previousProfile: dayState.previousProfile,
+          });
+        } else if (dayState?.status === "draft-remove") {
+          weekdayAssignments.push({
+            weekday: day,
+            weekdayLabel: day,
+            profile: null,
+            isDraft: true,
+            isRemoving: true,
+            previousProfile: dayState.previousProfile,
+          });
+        }
+      }
+    }
+
+    // Also check raw confirmed assignments if effectiveMap doesn't have them
+    if (weekdayAssignments.length === 0 && existingClass?.assignments) {
+      const slotConfirmed = existingClass.assignments.filter(
+        (a) => a.slotType === slot || a.slot_type === slot
+      );
+      for (const a of slotConfirmed) {
+        weekdayAssignments.push({
+          weekday: a.weekday || null,
+          weekdayLabel: a.weekday || "All days",
+          profile: a.profile,
+          isDraft: false,
+          isRemoving: false,
+          previousProfile: null,
+        });
+      }
+    }
+
+    // Determine which days are unassigned (for showing + Assign buttons)
+    const assignedDays = new Set(weekdayAssignments.map((a) => a.weekday));
+    const hasAllDays = assignedDays.has(null);
+    const unassignedDays = hasAllDays ? [] : classDays.filter((d) => !assignedDays.has(d));
+
     return {
       slot,
-      assignment: existingClass?.assignments?.find((a) => a.slotType === slot) || null,
-      isDraft: false,
-      isRemoving: false,
-      previousProfile: null,
+      weekdayAssignments,
+      unassignedDays,
+      hasAllDays,
+      hasMultipleDays,
     };
   });
+
+  // State for weekday picker when assigning
+  const [weekdayPickerSlot, setWeekdayPickerSlot] = useState(null);
 
   // Back-to-back block detection
   const classBlock = useMemo(() => {
@@ -628,7 +688,7 @@ export default function ClassPanel({
     }
   };
 
-  const handleAssignInstructor = async (profileId, slotType, confirmedLive = false) => {
+  const handleAssignInstructor = async (profileId, slotType, weekday = null, confirmedLive = false) => {
     setLoading(true);
     try {
       let result;
@@ -636,7 +696,7 @@ export default function ClassPanel({
       if (classBlock) {
         result = await assignInstructorToBlockAction(classBlock.classIds, profileId, slotType, confirmedLive);
       } else {
-        result = await assignInstructorAction(classId, profileId, slotType, null, confirmedLive);
+        result = await assignInstructorAction(classId, profileId, slotType, weekday, confirmedLive);
       }
 
       // Check if we need confirmation (class has already started)
@@ -674,7 +734,7 @@ export default function ClassPanel({
     }
   };
 
-  const handleUnassignInstructor = async (slotType, confirmedLive = false) => {
+  const handleUnassignInstructor = async (slotType, weekday = null, confirmedLive = false) => {
     setLoading(true);
     try {
       let result;
@@ -682,7 +742,7 @@ export default function ClassPanel({
       if (classBlock) {
         result = await unassignInstructorFromBlockAction(classBlock.classIds, slotType, confirmedLive);
       } else {
-        result = await unassignInstructorAction(classId, slotType, null, confirmedLive);
+        result = await unassignInstructorAction(classId, slotType, weekday, confirmedLive);
       }
 
       // Check if we need confirmation (class has already started)
@@ -721,9 +781,9 @@ export default function ClassPanel({
     if (!pendingLiveChange) return;
 
     if (pendingLiveChange.type === "assign") {
-      await handleAssignInstructor(pendingLiveChange.profileId, pendingLiveChange.slotType, true);
+      await handleAssignInstructor(pendingLiveChange.profileId, pendingLiveChange.slotType, pendingLiveChange.weekday, true);
     } else if (pendingLiveChange.type === "unassign") {
-      await handleUnassignInstructor(pendingLiveChange.slotType, true);
+      await handleUnassignInstructor(pendingLiveChange.slotType, pendingLiveChange.weekday, true);
     }
 
     setPendingLiveChange(null);
@@ -983,58 +1043,120 @@ export default function ClassPanel({
                 <h4>Instructors</h4>
               )}
 
-              {/* Dynamic instructor slots */}
-              {slotAssignments.map(({ slot, assignment, isDraft, isRemoving, previousProfile }) => (
-                <div key={slot} className={`${styles.instructorSlot} ${isDraft ? styles.instructorSlotDraft : ""}`}>
+              {/* Dynamic instructor slots with per-weekday support */}
+              {slotAssignments.map(({ slot, weekdayAssignments, unassignedDays, hasAllDays, hasMultipleDays }) => (
+                <div key={slot} className={styles.instructorSlotContainer}>
                   <span className={styles.slotLabel}>{slotLabel(slot)}</span>
-                  {assignment ? (
-                    <div className={`${styles.assignedInstructor} ${isDraft ? styles.assignedInstructorDraft : ""}`}>
-                      <span className={`${styles.instructorInitial} ${isDraft ? styles.instructorInitialDraft : ""}`}>
-                        {assignment.profile?.full_name?.charAt(0)}
-                      </span>
-                      <span className={styles.instructorName}>
-                        {assignment.profile?.full_name}
-                        {isDraft && <span className={styles.draftBadge}>Draft</span>}
-                      </span>
-                      <button
-                        className={styles.removeBtn}
-                        onClick={() => handleUnassignInstructor(slot)}
-                        disabled={loading}
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ) : isRemoving && previousProfile ? (
-                    <div className={`${styles.assignedInstructor} ${styles.assignedInstructorRemoving}`}>
-                      <span className={`${styles.instructorInitial} ${styles.instructorInitialRemoving}`}>
-                        {previousProfile.full_name?.charAt(0)}
-                      </span>
-                      <span className={styles.instructorName}>
-                        <s>{previousProfile.full_name}</s>
-                        <span className={styles.removingBadge}>Removing</span>
-                      </span>
-                      <button
-                        className={styles.undoBtn}
-                        onClick={() => handleAssignInstructor(previousProfile.id, slot)}
-                        disabled={loading}
-                      >
-                        Undo
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      className={styles.assignBtn}
-                      onClick={() => setShowInstructorPicker(slot)}
-                      disabled={loading}
+
+                  {/* Show existing assignments */}
+                  {weekdayAssignments.map((wa, idx) => (
+                    <div
+                      key={`${slot}-${wa.weekday || "all"}-${idx}`}
+                      className={`${styles.instructorSlot} ${wa.isDraft ? styles.instructorSlotDraft : ""}`}
                     >
-                      + Assign
-                    </button>
-                  )}
-                  {classBlock && assignment && (
-                    <span className={styles.slotSubLabel}>
-                      teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
-                    </span>
-                  )}
+                      {wa.profile ? (
+                        <div className={`${styles.assignedInstructor} ${wa.isDraft ? styles.assignedInstructorDraft : ""}`}>
+                          <span className={`${styles.instructorInitial} ${wa.isDraft ? styles.instructorInitialDraft : ""}`}>
+                            {wa.profile?.full_name?.charAt(0)}
+                          </span>
+                          <span className={styles.instructorName}>
+                            {wa.profile?.full_name}
+                            {hasMultipleDays && wa.weekday && (
+                              <span className={styles.weekdayBadge}>{wa.weekday}</span>
+                            )}
+                            {wa.isDraft && <span className={styles.draftBadge}>Draft</span>}
+                          </span>
+                          <button
+                            className={styles.removeBtn}
+                            onClick={() => handleUnassignInstructor(slot, wa.weekday)}
+                            disabled={loading}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ) : wa.isRemoving && wa.previousProfile ? (
+                        <div className={`${styles.assignedInstructor} ${styles.assignedInstructorRemoving}`}>
+                          <span className={`${styles.instructorInitial} ${styles.instructorInitialRemoving}`}>
+                            {wa.previousProfile.full_name?.charAt(0)}
+                          </span>
+                          <span className={styles.instructorName}>
+                            <s>{wa.previousProfile.full_name}</s>
+                            {hasMultipleDays && wa.weekday && (
+                              <span className={styles.weekdayBadge}>{wa.weekday}</span>
+                            )}
+                            <span className={styles.removingBadge}>Removing</span>
+                          </span>
+                          <button
+                            className={styles.undoBtn}
+                            onClick={() => handleAssignInstructor(wa.previousProfile.id, slot, wa.weekday)}
+                            disabled={loading}
+                          >
+                            Undo
+                          </button>
+                        </div>
+                      ) : null}
+                      {classBlock && wa.profile && (
+                        <span className={styles.slotSubLabel}>
+                          teaches {classBlock.classes.length === 2 ? "both classes" : `all ${classBlock.classes.length} classes`}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+
+                  {/* Show + Assign button(s) for unassigned slots/days */}
+                  {weekdayAssignments.length === 0 ? (
+                    // No assignments yet - show single assign button
+                    hasMultipleDays ? (
+                      <div className={styles.instructorSlot}>
+                        <div className={styles.weekdayAssignOptions}>
+                          <button
+                            className={styles.assignBtn}
+                            onClick={() => setShowInstructorPicker({ slot, weekday: null })}
+                            disabled={loading}
+                          >
+                            + Assign all days
+                          </button>
+                          <span className={styles.orDivider}>or</span>
+                          {classDays.map((day) => (
+                            <button
+                              key={day}
+                              className={styles.assignDayBtn}
+                              onClick={() => setShowInstructorPicker({ slot, weekday: day })}
+                              disabled={loading}
+                            >
+                              {day}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={styles.instructorSlot}>
+                        <button
+                          className={styles.assignBtn}
+                          onClick={() => setShowInstructorPicker({ slot, weekday: null })}
+                          disabled={loading}
+                        >
+                          + Assign
+                        </button>
+                      </div>
+                    )
+                  ) : !hasAllDays && unassignedDays.length > 0 ? (
+                    // Some days assigned, show buttons for remaining days
+                    <div className={styles.instructorSlot}>
+                      <div className={styles.weekdayAssignOptions}>
+                        {unassignedDays.map((day) => (
+                          <button
+                            key={day}
+                            className={styles.assignDayBtn}
+                            onClick={() => setShowInstructorPicker({ slot, weekday: day })}
+                            disabled={loading}
+                          >
+                            + {day}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ))}
 
@@ -1053,7 +1175,10 @@ export default function ClassPanel({
               {showInstructorPicker && (
                 <div className={styles.instructorPicker}>
                   <div className={styles.pickerHeader}>
-                    <span>Select instructor</span>
+                    <span>
+                      Select instructor
+                      {showInstructorPicker.weekday && ` for ${showInstructorPicker.weekday}`}
+                    </span>
                     <button onClick={handleClosePicker}>Cancel</button>
                   </div>
                   <div className={styles.pickerSearch}>
@@ -1082,7 +1207,7 @@ export default function ClassPanel({
                                 <button
                                   key={instructor.id}
                                   className={styles.instructorOption}
-                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker.slot, showInstructorPicker.weekday)}
                                   disabled={loading}
                                 >
                                   <span className={styles.instructorInitial}>
@@ -1112,7 +1237,7 @@ export default function ClassPanel({
                                 <button
                                   key={instructor.id}
                                   className={styles.instructorOption}
-                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                                  onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker.slot, showInstructorPicker.weekday)}
                                   disabled={loading}
                                 >
                                   <span className={styles.instructorInitial}>
@@ -1150,7 +1275,7 @@ export default function ClassPanel({
                           <button
                             key={instructor.id}
                             className={styles.instructorOption}
-                            onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker)}
+                            onClick={() => handleAssignInstructor(instructor.id, showInstructorPicker.slot, showInstructorPicker.weekday)}
                             disabled={loading}
                           >
                             <span className={styles.instructorInitial}>

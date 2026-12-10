@@ -1169,3 +1169,74 @@
 .undoBtn:hover {
   text-decoration: underline;
 }
+
+/* Per-weekday assignment styles */
+.instructorSlotContainer {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.instructorSlotContainer:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.instructorSlotContainer > .slotLabel {
+  display: block;
+  font-size: 12px;
+  color: #6b7280;
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.instructorSlotContainer .instructorSlot {
+  margin-top: 8px;
+}
+
+.instructorSlotContainer .instructorSlot:first-of-type {
+  margin-top: 0;
+}
+
+.weekdayBadge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  background: #e8f4fc;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #142C6B;
+  text-transform: uppercase;
+}
+
+.weekdayAssignOptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.assignDayBtn {
+  padding: 6px 12px;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.assignDayBtn:hover {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+}
+
+.orDivider {
+  font-size: 11px;
+  color: #9ca3af;
+  font-style: italic;
+}
