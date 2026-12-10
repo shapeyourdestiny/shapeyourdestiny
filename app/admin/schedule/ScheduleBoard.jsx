@@ -542,10 +542,7 @@ export default function ScheduleBoard({ initialData }) {
         <div key={slotType} className={styles.slotWrapper}>
           <div
             className={`${styles.needsSubSlot} ${isMenuOpen ? styles.slotActive : ""}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleMarkOut(cls, slotType, date, absentInstructor);
-            }}
+            onClick={(e) => openSlotMenu(cls, slotType, slotState, date, e)}
           >
             <div className={styles.needsSubMain}>
               {absentInstructor?.full_name?.split(" ")[0] || "Someone"} is out
@@ -1328,6 +1325,7 @@ export default function ScheduleBoard({ initialData }) {
         slotState={slotMenuOpen?.slotState}
         date={slotMenuOpen?.date}
         isMobile={isMobile}
+        instructors={data.instructors || []}
         onClose={closeSlotMenu}
         onMarkOut={(cls, slotType, date, instructor) => handleMarkOut(cls, slotType, date, instructor)}
         onRefresh={refreshData}

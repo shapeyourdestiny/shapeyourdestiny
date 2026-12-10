@@ -12,28 +12,29 @@ function formatDateLA(date) {
 }
 
 export async function GET() {
-  const supabase = await createClient();
+  try {
+    const supabase = await createClient();
 
-  // Check admin role
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    // Check admin role
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single();
 
-  if (!profile || profile.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+    if (!profile || profile.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
-  const scheduleData = await getScheduleData();
+    const scheduleData = await getScheduleData();
   const today = formatDateLA(new Date());
 
   // Compute session progress for each class
@@ -89,5 +90,9 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({ scheduleData, progressMap, today });
+    return NextResponse.json({ scheduleData, progressMap, today });
+  } catch (error) {
+    console.error("Error in schedule API route:", error);
+    return NextResponse.json({ error: "Internal server error", message: error.message }, { status: 500 });
+  }
 }

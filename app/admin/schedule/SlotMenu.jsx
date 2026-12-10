@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import styles from "./SlotMenu.module.css";
 import BottomSheet from "../components/BottomSheet";
 import { SlotStatus } from "@/lib/schedule/session-staff";
-import { deleteSessionChangeAction } from "@/lib/schedule/actions";
+import { deleteSessionChangeAction, updateSessionChangeAction } from "@/lib/schedule/actions";
 
 /**
  * Slot menu popover for instructor slot actions.
@@ -18,12 +18,15 @@ export default function SlotMenu({
   slotState,
   date,
   isMobile,
+  instructors = [],
   onClose,
   onMarkOut,
   onRefresh,
 }) {
   const popoverRef = useRef(null);
   const [loading, setLoading] = useState(false);
+  const [showSubPicker, setShowSubPicker] = useState(false);
+  const [subSearch, setSubSearch] = useState("");
 
   // Close on escape or click outside
   useEffect(() => {
@@ -47,6 +50,49 @@ export default function SlotMenu({
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [open, isMobile, onClose]);
+
+  // Reset state when menu closes - use cleanup function
+  useEffect(() => {
+    if (!open) return;
+    // Menu just opened - nothing to do
+    return () => {
+      // Menu closing - reset state
+      setShowSubPicker(false);
+      setSubSearch("");
+    };
+  }, [open]);
+
+  // Filter instructors for sub picker
+  const availableSubs = useMemo(() => {
+    // Show subs when picker is open or when status is NEEDS_SUB (picker always visible)
+    const isNeedsSub = slotState?.status === SlotStatus.NEEDS_SUB;
+    if ((!showSubPicker && !isNeedsSub) || !instructors.length) return [];
+    const search = subSearch.toLowerCase().trim();
+    return instructors.filter(i => {
+      // Exclude the absent instructor
+      if (i.id === slotState?.absentInstructor?.id) return false;
+      // Exclude the current sub (they're already the sub)
+      if (i.id === slotState?.actualInstructor?.id) return false;
+      // Search filter
+      if (search && !i.full_name?.toLowerCase().includes(search)) return false;
+      return true;
+    });
+  }, [instructors, subSearch, showSubPicker, slotState]);
+
+  // Handle changing the sub on an existing session change
+  const handleChangeSub = async (newSubId) => {
+    if (!slotState?.sessionChangeId || loading) return;
+    setLoading(true);
+    try {
+      await updateSessionChangeAction(slotState.sessionChangeId, { subProfileId: newSubId });
+      await onRefresh();
+      onClose();
+    } catch (err) {
+      console.error("Failed to change sub:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (!open || !slotState) return null;
 
@@ -108,11 +154,56 @@ export default function SlotMenu({
     // Sub slot - substitute teaching
     if (status === SlotStatus.SUB && actualInstructor) {
       const firstName = absentInstructor?.full_name?.split(" ")[0] || "them";
+
+      // Show sub picker if changing sub
+      if (showSubPicker) {
+        return (
+          <div className={styles.subPickerContainer}>
+            <div className={styles.subPickerHeader}>
+              <button
+                className={styles.backBtn}
+                onClick={() => setShowSubPicker(false)}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <span>Change sub</span>
+            </div>
+            <div className={styles.subPickerSearch}>
+              <input
+                type="text"
+                placeholder="Search instructors..."
+                value={subSearch}
+                onChange={(e) => setSubSearch(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className={styles.subPickerList}>
+              {availableSubs.length === 0 ? (
+                <div className={styles.subPickerEmpty}>No instructors available</div>
+              ) : (
+                availableSubs.map((instructor) => (
+                  <button
+                    key={instructor.id}
+                    className={styles.subPickerRow}
+                    onClick={() => handleChangeSub(instructor.id)}
+                    disabled={loading}
+                  >
+                    <span className={styles.subPickerName}>{instructor.full_name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      }
+
       return (
         <>
           <button
             className={styles.menuOption}
-            onClick={() => onMarkOut(cls, slotType, date, absentInstructor)}
+            onClick={() => setShowSubPicker(true)}
           >
             <span className={styles.optionText}>Change the sub</span>
           </button>
@@ -127,6 +218,56 @@ export default function SlotMenu({
           </button>
         </>
       );
+    }
+
+    // Needs sub slot - someone is out, no sub assigned yet
+    if (status === SlotStatus.NEEDS_SUB) {
+      const firstName = absentInstructor?.full_name?.split(" ")[0] || "them";
+
+      // Always show sub picker directly for needs sub
+      return (
+        <div className={styles.subPickerContainer}>
+            <div className={styles.subPickerHeader}>
+              <span>Find a sub for {firstName}</span>
+            </div>
+            <div className={styles.subPickerSearch}>
+              <input
+                type="text"
+                placeholder="Search instructors..."
+                value={subSearch}
+                onChange={(e) => setSubSearch(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className={styles.subPickerList}>
+              {availableSubs.length === 0 ? (
+                <div className={styles.subPickerEmpty}>No instructors available</div>
+              ) : (
+                availableSubs.map((instructor) => (
+                  <button
+                    key={instructor.id}
+                    className={styles.subPickerRow}
+                    onClick={() => handleChangeSub(instructor.id)}
+                    disabled={loading}
+                  >
+                    <span className={styles.subPickerName}>{instructor.full_name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+            <div className={styles.subPickerFooter}>
+              <button
+                className={styles.menuOption}
+                onClick={handleIsBack}
+                disabled={loading}
+              >
+                <span className={styles.optionText}>
+                  {loading ? "Updating..." : `${firstName} is back`}
+                </span>
+              </button>
+            </div>
+          </div>
+        );
     }
 
     // One-time slot - temp assignment
