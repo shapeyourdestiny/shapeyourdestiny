@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import {
-  getNextSessionDetailed,
-  getThisWeekSessions,
+  getNextSession,
   getInstructorClasses,
 } from "@/lib/schedule/instructor-queries";
 import { getMyPendingReviews } from "@/lib/instructor/session-reviews";
