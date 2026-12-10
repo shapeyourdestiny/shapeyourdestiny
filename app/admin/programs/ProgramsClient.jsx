@@ -225,10 +225,29 @@ export default function ProgramsClient({
     return false;
   }, [effectiveMap]);
 
-  // Helper to check if class has any drafts
+  // Helper to check if class is in draft state
+  // A class is a draft if it has pending draft assignments OR has no assigned instructors
   const classHasDrafts = useCallback((classId) => {
-    return drafts.some((d) => d.class_id === classId);
-  }, [drafts]);
+    // Check for pending draft assignments
+    if (drafts.some((d) => d.class_id === classId)) {
+      return true;
+    }
+    // Check if class has no instructors (also a draft state)
+    const cls = classMap[classId];
+    if (cls) {
+      const slots = slotsForClass(cls);
+      const classEffective = effectiveMap.get(classId) || {};
+      // If ALL slots are empty, it's a draft
+      const allEmpty = slots.every((slot) => {
+        const slotState = classEffective[slot];
+        return !slotState || slotState.status === "empty";
+      });
+      if (allEmpty) {
+        return true;
+      }
+    }
+    return false;
+  }, [drafts, classMap, effectiveMap]);
 
   // Compute stats for filters
   const stats = useMemo(() => {
@@ -238,13 +257,6 @@ export default function ProgramsClient({
     let endedClasses = 0;
     let draftsCount = 0;
     const schoolsWithCurrent = new Set();
-    const classesWithDrafts = new Set();
-
-    // Count classes with drafts
-    for (const draft of drafts) {
-      classesWithDrafts.add(draft.class_id);
-    }
-    draftsCount = classesWithDrafts.size;
 
     for (const district of data.districts) {
       for (const school of district.schools || []) {
@@ -260,11 +272,19 @@ export default function ProgramsClient({
             if (classNeedsInstructor(cls)) {
               needInstructor++;
             }
+            // Count as draft if has drafts or no instructors
+            if (classHasDrafts(cls.id)) {
+              draftsCount++;
+            }
           } else {
             currentClasses++;
             schoolsWithCurrent.add(school.id);
             if (classNeedsInstructor(cls)) {
               needInstructor++;
+            }
+            // Count as draft if has drafts or no instructors
+            if (classHasDrafts(cls.id)) {
+              draftsCount++;
             }
           }
         }
@@ -279,7 +299,7 @@ export default function ProgramsClient({
       drafts: draftsCount,
       schoolsWithCurrent: schoolsWithCurrent.size,
     };
-  }, [data, progressMap, drafts, classNeedsInstructor]);
+  }, [data, progressMap, classNeedsInstructor, classHasDrafts]);
 
   // Filter classes - only show schools with matching classes
   const filteredData = useMemo(() => {
