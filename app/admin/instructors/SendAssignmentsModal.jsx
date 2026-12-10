@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Image from "next/image";
 import styles from "./SendAssignmentsModal.module.css";
 import { groupDraftsByInstructor, getDraftStats } from "@/lib/schedule/effective-assignments";
-import { formatClassTimes, classTimesVary } from "@/lib/schedule/class-times";
+import { formatAssignmentDisplay } from "@/lib/schedule/class-times";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -28,33 +28,6 @@ function getInitials(name) {
     .join("")
     .toUpperCase()
     .slice(0, 2);
-}
-
-function formatDaysShort(days) {
-  if (!days || days.length === 0) return "";
-  const abbrev = {
-    Mon: "M",
-    Tue: "T",
-    Wed: "W",
-    Thu: "Th",
-    Fri: "F",
-  };
-  return days.map((d) => abbrev[d] || d.charAt(0)).join("/");
-}
-
-function formatTime(timeStr) {
-  if (!timeStr) return "";
-  const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-  if (!match) return timeStr;
-  const hours = parseInt(match[1], 10);
-  const mins = match[2];
-  const ampm = match[3]?.toLowerCase() || "";
-  if (!ampm) {
-    const h = hours;
-    if (h >= 12) return `${h === 12 ? 12 : h - 12}:${mins}pm`;
-    return `${h === 0 ? 12 : h}:${mins}am`;
-  }
-  return `${hours}:${mins}${ampm}`;
 }
 
 export default function SendAssignmentsModal({
@@ -266,13 +239,19 @@ export default function SendAssignmentsModal({
                       const cls = draft.cls;
                       const isAdded = draft.type === "added";
 
+                      // Use assigned weekday to show only the specific day(s)
+                      const display = formatAssignmentDisplay(cls, draft.weekday);
+                      const displayText = display.time
+                        ? `${display.days} ${display.time}`
+                        : display.days;
+
                       return (
                         <div key={i} className={styles.changeItem}>
                           <span className={`${styles.changePill} ${isAdded ? styles.pillAdded : styles.pillRemoved}`}>
                             {isAdded ? "+ Added" : "− Removed"}
                           </span>
                           <span className={styles.changeDetails}>
-                            {cls?.school?.name || "Class"} · {classTimesVary(cls) ? formatClassTimes(cls) : `${formatDaysShort(cls?.days)} ${formatTime(cls?.time)}`}
+                            {cls?.school?.name || "Class"} · {displayText}
                           </span>
                           {!isAdded && draft.replacedBy && (
                             <span className={styles.replacedBy}>

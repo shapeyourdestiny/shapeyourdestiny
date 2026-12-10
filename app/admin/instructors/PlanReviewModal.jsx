@@ -2,33 +2,7 @@
 
 import { useState, useMemo } from "react";
 import styles from "./PlanReviewModal.module.css";
-
-function formatDaysShort(days) {
-  if (!days || days.length === 0) return "";
-  const abbrev = {
-    Mon: "M",
-    Tue: "T",
-    Wed: "W",
-    Thu: "Th",
-    Fri: "F",
-  };
-  return days.map((d) => abbrev[d] || d.charAt(0)).join("/");
-}
-
-function formatTime(timeStr) {
-  if (!timeStr) return "";
-  const match = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
-  if (!match) return timeStr;
-  const hours = parseInt(match[1], 10);
-  const mins = match[2];
-  const ampm = match[3]?.toLowerCase() || "";
-  if (!ampm) {
-    const h = hours;
-    if (h >= 12) return `${h === 12 ? 12 : h - 12}:${mins}pm`;
-    return `${h === 0 ? 12 : h}:${mins}am`;
-  }
-  return `${hours}:${mins}${ampm}`;
-}
+import { formatAssignmentDisplay } from "@/lib/schedule/class-times";
 
 export default function PlanReviewModal({
   isOpen,
@@ -211,7 +185,10 @@ export default function PlanReviewModal({
                     <div className={styles.classInfo}>
                       <span className={styles.schoolName}>{cls?.schoolName || "Class"}</span>
                       <span className={styles.classDetails}>
-                        {cls?.program || "Wellness"} · {formatDaysShort(cls?.days)} {formatTime(cls?.time)}
+                        {(() => {
+                          const display = formatAssignmentDisplay(cls, draft.weekday);
+                          return `${cls?.program || "Wellness"} · ${display.days} ${display.time}`;
+                        })()}
                       </span>
                     </div>
 
@@ -254,17 +231,20 @@ export default function PlanReviewModal({
                   <div className={styles.unassignableHeader}>
                     <span>Could not place ({unassignable.length})</span>
                   </div>
-                  {unassignable.map((item, i) => (
-                    <div key={i} className={styles.unassignableRow}>
-                      <div className={styles.classInfo}>
-                        <span className={styles.schoolName}>{item.schoolName || "Class"}</span>
-                        <span className={styles.classDetails}>
-                          {item.program || "Wellness"} · {formatDaysShort(item.days)} {formatTime(item.time)}
-                        </span>
+                  {unassignable.map((item, i) => {
+                    const display = formatAssignmentDisplay(item, item.weekday);
+                    return (
+                      <div key={i} className={styles.unassignableRow}>
+                        <div className={styles.classInfo}>
+                          <span className={styles.schoolName}>{item.schoolName || "Class"}</span>
+                          <span className={styles.classDetails}>
+                            {item.program || "Wellness"} · {display.days} {display.time}
+                          </span>
+                        </div>
+                        <span className={styles.unassignableReason}>{item.reason}</span>
                       </div>
-                      <span className={styles.unassignableReason}>{item.reason}</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </>
               )}
             </div>

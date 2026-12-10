@@ -907,17 +907,34 @@ export default function InstructorDetail({ instructor, districts = [], notesData
                   {currentClasses.length > 0 && (
                     <div className={styles.availCurrentClasses}>
                       <h4>Current classes</h4>
-                      {currentClasses.map((cls, idx) => (
-                        <div key={idx} className={styles.availClassRow}>
-                          <span className={styles.availClassSchool}>{cls.schoolName}</span>
-                          <span className={styles.availClassDays}>{cls.days?.join(", ")}</span>
-                          <span className={styles.availClassTime}>
-                            {cls.dayTimes
-                              ? Object.entries(cls.dayTimes).map(([d, t]) => `${d}: ${t}`).join(", ")
-                              : cls.time}
-                          </span>
-                        </div>
-                      ))}
+                      {currentClasses.map((cls, idx) => {
+                        // Format time based on assigned days
+                        let timeDisplay;
+                        if (cls.weekday && cls.dayTimes?.[cls.weekday]) {
+                          // Single assigned day with per-day time
+                          const dt = cls.dayTimes[cls.weekday];
+                          timeDisplay = dt.end_time ? `${dt.time}-${dt.end_time}` : dt.time;
+                        } else if (cls.dayTimes && cls.days?.length > 1) {
+                          // Multiple days with varying times - show only assigned days
+                          timeDisplay = cls.days
+                            .filter(d => cls.dayTimes[d])
+                            .map(d => {
+                              const dt = cls.dayTimes[d];
+                              return dt.end_time ? `${d}: ${dt.time}-${dt.end_time}` : `${d}: ${dt.time}`;
+                            })
+                            .join(", ");
+                        } else {
+                          // Single time for all days
+                          timeDisplay = cls.endTime ? `${cls.time}-${cls.endTime}` : cls.time;
+                        }
+                        return (
+                          <div key={idx} className={styles.availClassRow}>
+                            <span className={styles.availClassSchool}>{cls.schoolName}</span>
+                            <span className={styles.availClassDays}>{cls.days?.join(", ")}</span>
+                            <span className={styles.availClassTime}>{timeDisplay}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
 

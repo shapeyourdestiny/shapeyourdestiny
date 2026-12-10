@@ -158,6 +158,7 @@ export default async function InstructorDetailPage({ params }) {
       .select(`
         id,
         slot_type,
+        weekday,
         classes:class_id (
           id,
           days,
@@ -174,16 +175,21 @@ export default async function InstructorDetailPage({ params }) {
       .eq("profile_id", id);
     currentClasses = (assignments || [])
       .filter((a) => a.classes)
-      .map((a) => ({
-        id: a.classes.id,
-        days: a.classes.days,
-        time: a.classes.time,
-        endTime: a.classes.end_time,
-        dayTimes: a.classes.day_times,
-        program: a.classes.program,
-        schoolName: a.classes.schools?.name,
-        slotType: a.slot_type,
-      }));
+      .map((a) => {
+        // Use only assigned weekday if set, otherwise all class days
+        const assignedDays = a.weekday ? [a.weekday] : a.classes.days;
+        return {
+          id: a.classes.id,
+          days: assignedDays,
+          time: a.classes.time,
+          endTime: a.classes.end_time,
+          dayTimes: a.classes.day_times,
+          program: a.classes.program,
+          schoolName: a.classes.schools?.name,
+          slotType: a.slot_type,
+          weekday: a.weekday || null,
+        };
+      });
   } catch (err) {
     console.error("Error fetching current classes:", err);
   }

@@ -54,10 +54,10 @@ export async function POST(request) {
 
       if (instructorProfile) {
         foundInstructor = instructorProfile;
-        // Find their draft assignments
+        // Find their draft assignments (include weekday for per-day filtering)
         const { data: drafts } = await supabase
           .from("assignment_drafts")
-          .select("class_id")
+          .select("class_id, weekday")
           .eq("profile_id", instructorProfile.id)
           .eq("action", "assign");
 
@@ -82,7 +82,14 @@ export async function POST(request) {
             `)
             .in("id", draftClassIds);
 
-          classes = draftClasses || [];
+          // Merge class data with draft weekday info
+          classes = (draftClasses || []).map(cls => {
+            const draft = drafts.find(d => d.class_id === cls.id);
+            return {
+              ...cls,
+              assignedWeekday: draft?.weekday || null,
+            };
+          });
         }
       }
     }
@@ -120,18 +127,34 @@ export async function POST(request) {
       return NextResponse.json({ error: "No classes found" }, { status: 404 });
     }
 
-    // Build test data
-    const added = classes.map((cls) => ({
-      school: cls.school?.name || "Test School",
-      address: cls.school?.address || "",
-      program: cls.program || "Wellness",
-      days: cls.days?.join(", ") || "Mon, Wed",
-      time: cls.time || "3:00pm",
-      endTime: cls.end_time || "",
-      dayTimes: cls.day_times || null,
-      startDate: cls.start_date || "",
-      endDate: cls.end_date || "",
-    }));
+    // Build test data - filter days by assigned weekday
+    const added = classes.map((cls) => {
+      // If assigned to specific weekday, only show that day
+      let days, time, endTime, dayTimes;
+      if (cls.assignedWeekday) {
+        days = cls.assignedWeekday;
+        const dayData = cls.day_times?.[cls.assignedWeekday] || {};
+        time = dayData.time || cls.time || "3:00pm";
+        endTime = dayData.end_time || cls.end_time || "";
+        dayTimes = null; // No varying times for single day
+      } else {
+        days = cls.days?.join(", ") || "Mon, Wed";
+        time = cls.time || "3:00pm";
+        endTime = cls.end_time || "";
+        dayTimes = cls.day_times || null;
+      }
+      return {
+        school: cls.school?.name || "Test School",
+        address: cls.school?.address || "",
+        program: cls.program || "Wellness",
+        days,
+        time,
+        endTime,
+        dayTimes,
+        startDate: cls.start_date || "",
+        endDate: cls.end_date || "",
+      };
+    });
 
     // Send test email
     const firstName = foundInstructor?.full_name?.split(" ")[0] || "there";
