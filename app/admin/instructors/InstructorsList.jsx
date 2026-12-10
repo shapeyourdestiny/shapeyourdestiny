@@ -8,7 +8,7 @@ import AddPersonPanel from "./AddPersonPanel";
 import InvitesView from "./InvitesView";
 import SchedulingBoard from "./SchedulingBoard";
 import ClassPanel from "./ClassPanel";
-import DraftBar from "./DraftBar";
+import DraftBar from "@/app/admin/components/DraftBar";
 import PlanReviewModal from "./PlanReviewModal";
 import SendAssignmentsModal from "./SendAssignmentsModal";
 import { WEEKDAYS, formatHoursCompact } from "@/lib/availability/blocks";

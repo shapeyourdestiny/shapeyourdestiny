@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import styles from "./ScheduleBoard.module.css";
+import { useToast } from "@/app/admin/components/Toast";
 import BottomSheet from "../components/BottomSheet";
 import ClassFormModal from "@/app/admin/components/ClassFormModal";
 import WeekSummary from "./WeekSummary";
@@ -120,6 +121,7 @@ function useIsMobile(breakpoint = 640) {
 export default function ScheduleBoard({ initialData }) {
   const [data, setData] = useState(initialData);
   const isMobile = useIsMobile(640);
+  const { showToast } = useToast();
 
   // Refetch data from API
   const refreshData = useCallback(async () => {
@@ -159,6 +161,9 @@ export default function ScheduleBoard({ initialData }) {
   const [markOutClass, setMarkOutClass] = useState(null);
   const [markOutDate, setMarkOutDate] = useState(null);
   const [markOutSlotType, setMarkOutSlotType] = useState(null);
+
+  // Live change confirmation state
+  const [pendingLiveChange, setPendingLiveChange] = useState(null);
 
   // Team event state
   const [teamEvents, setTeamEvents] = useState([]);
@@ -258,16 +263,75 @@ export default function ScheduleBoard({ initialData }) {
   };
 
   // Assign instructor
-  const handleAssign = async (instructor) => {
+  const handleAssign = async (instructor, confirmedLive = false) => {
     if (!pickerOpen || loading) return;
     setLoading(true);
     try {
-      await assignInstructorAction(pickerOpen.classId, instructor.id, pickerOpen.slotType);
+      const result = await assignInstructorAction(
+        pickerOpen.classId,
+        instructor.id,
+        pickerOpen.slotType,
+        null,
+        confirmedLive
+      );
+
+      // Check if we need confirmation (class has already started)
+      if (result?.error === "CLASS_ALREADY_STARTED") {
+        setPendingLiveChange({
+          instructor,
+          classId: pickerOpen.classId,
+          slotType: pickerOpen.slotType,
+          message: result.message || "This class has already started. The instructor will see this change immediately.",
+        });
+        setLoading(false);
+        return;
+      }
+
+      if (result?.error) {
+        console.error("Failed to assign:", result.error);
+        setLoading(false);
+        closePicker();
+        return;
+      }
+
+      // Show toast for draft assignments
+      if (result?.isDraft) {
+        const name = instructor.full_name?.split(" ")[0] || "Instructor";
+        showToast({
+          message: `${name} added to the draft. Not sent yet.`,
+          type: "info",
+        });
+      }
+
       await refreshData();
     } catch (err) {
       console.error("Failed to assign:", err);
     } finally {
       setLoading(false);
+      closePicker();
+    }
+  };
+
+  // Handle confirmed live change
+  const handleConfirmLiveChange = async () => {
+    if (!pendingLiveChange) return;
+    setLoading(true);
+    try {
+      const result = await assignInstructorAction(
+        pendingLiveChange.classId,
+        pendingLiveChange.instructor.id,
+        pendingLiveChange.slotType,
+        null,
+        true // confirmedLive
+      );
+      if (!result?.error) {
+        await refreshData();
+      }
+    } catch (err) {
+      console.error("Failed to assign:", err);
+    } finally {
+      setLoading(false);
+      setPendingLiveChange(null);
       closePicker();
     }
   };
@@ -1425,6 +1489,28 @@ export default function ScheduleBoard({ initialData }) {
           }
         }}
       />
+
+      {/* Live Change Confirmation Modal */}
+      {pendingLiveChange && (
+        <>
+          <div className={styles.confirmOverlay} onClick={() => setPendingLiveChange(null)} />
+          <div className={styles.confirmModal}>
+            <h3>This class has already started</h3>
+            <p>{pendingLiveChange.message}</p>
+            <p className={styles.confirmWarning}>
+              They&apos;ll see this change right away and get an email notification.
+            </p>
+            <div className={styles.confirmActions}>
+              <button className={styles.cancelBtn} onClick={() => setPendingLiveChange(null)}>
+                Cancel
+              </button>
+              <button className={styles.confirmBtn} onClick={handleConfirmLiveChange} disabled={loading}>
+                {loading ? "Saving..." : "Yes, make this change"}
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

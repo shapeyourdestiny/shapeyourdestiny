@@ -27,7 +27,7 @@ import { getEffectiveAssignments } from "@/lib/schedule/effective-assignments";
 import { slotsForClass, INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 import { classTimesVary, getTimeForDay, getEndTimeForDay } from "@/lib/schedule/class-times";
 import { fitsClass } from "@/lib/availability/match";
-import DraftBar from "./DraftBar";
+import DraftBar from "@/app/admin/components/DraftBar";
 import SendAssignmentsModal from "../instructors/SendAssignmentsModal";
 import DeleteClassModal from "./DeleteClassModal";
 import { getClassBlocks, formatBlockTimeRange } from "@/lib/schedule/class-blocks";

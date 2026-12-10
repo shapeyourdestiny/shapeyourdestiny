@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import styles from "./ClassPanel.module.css";
+import { useToast } from "@/app/admin/components/Toast";
 import {
   createClassWithProgramAction,
   updateClassAction,
@@ -98,6 +99,7 @@ export default function ClassPanel({
   onSave,
 }) {
   const panelRef = useRef(null);
+  const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -620,6 +622,16 @@ export default function ClassPanel({
         return;
       }
 
+      // Show toast for draft assignments
+      if (result?.isDraft) {
+        const instructor = instructors.find((i) => i.id === profileId);
+        const name = instructor?.full_name?.split(" ")[0] || "Instructor";
+        showToast({
+          message: `${name} added to the draft. Not sent yet.`,
+          type: "info",
+        });
+      }
+
       await onSave();
       setShowInstructorPicker(null);
     } catch (err) {
@@ -653,6 +665,14 @@ export default function ClassPanel({
       if (result?.error) {
         setError(result.error);
         return;
+      }
+
+      // Show toast for draft removals
+      if (result?.isDraft) {
+        showToast({
+          message: "Removal added to the draft. Not sent yet.",
+          type: "info",
+        });
       }
 
       await onSave();
