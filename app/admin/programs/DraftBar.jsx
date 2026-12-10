@@ -25,20 +25,20 @@ function formatTimeAgo(dateStr) {
 }
 
 // Hook to safely compute time-ago only on client (avoids hydration mismatch)
-// Uses requestAnimationFrame to defer setState (satisfies react-hooks/set-state-in-effect)
+// Returns null on initial render, computed value after mount
 function useTimeAgo(dateStr) {
-  const [timeAgo, setTimeAgo] = useState("");
+  const [timeAgo, setTimeAgo] = useState(null);
   const mountedRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
 
-    // Defer initial setState to avoid sync setState in effect warning
-    const rafId = requestAnimationFrame(() => {
+    // Initial value after mount
+    const timeoutId = setTimeout(() => {
       if (mountedRef.current) {
         setTimeAgo(formatTimeAgo(dateStr));
       }
-    });
+    }, 0);
 
     // Update every minute
     const interval = setInterval(() => {
@@ -49,7 +49,7 @@ function useTimeAgo(dateStr) {
 
     return () => {
       mountedRef.current = false;
-      cancelAnimationFrame(rafId);
+      clearTimeout(timeoutId);
       clearInterval(interval);
     };
   }, [dateStr]);
@@ -107,7 +107,7 @@ export default function DraftBar({
           Draft schedule: {changeText} for {instructorText}, not sent yet
         </div>
         <div className={styles.subText}>
-          Last changed by {lastModifier} · {lastModifiedTime}
+          Last changed by {lastModifier}{lastModifiedTime ? ` · ${lastModifiedTime}` : ""}
         </div>
       </div>
 
