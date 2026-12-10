@@ -21,10 +21,16 @@ import {
   deleteHolidayAction,
   addTypicalHolidaysAction,
   syncBlockInstructorsAction,
+  clearAllDraftsAction,
 } from "@/lib/schedule/actions";
+import { getEffectiveAssignments } from "@/lib/schedule/effective-assignments";
+import { slotsForClass, INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
+import { classTimesVary, getTimeForDay, getEndTimeForDay } from "@/lib/schedule/class-times";
+import { fitsClass } from "@/lib/availability/match";
+import DraftBar from "./DraftBar";
+import SendAssignmentsModal from "../instructors/SendAssignmentsModal";
 import DeleteClassModal from "./DeleteClassModal";
 import { getClassBlocks, formatBlockTimeRange } from "@/lib/schedule/class-blocks";
-import { INSTRUCTOR_SLOTS, isInstructorSlot } from "@/lib/schedule/slots";
 import { PROGRAMS, programShort, programColor } from "@/lib/programs";
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -81,14 +87,27 @@ function getShortName(fullName) {
   return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
 }
 
-export default function ProgramsClient({ initialData, progressMap: initialProgressMap, today: initialToday }) {
+export default function ProgramsClient({
+  initialData,
+  progressMap: initialProgressMap,
+  today: initialToday,
+  drafts: initialDrafts = [],
+  availabilityMap: initialAvailabilityMap = {},
+}) {
   const [data, setData] = useState(initialData);
   const [progressMap, setProgressMap] = useState(initialProgressMap);
   const [today, setToday] = useState(initialToday);
+  const [drafts, setDrafts] = useState(initialDrafts);
+  const [availabilityMap] = useState(initialAvailabilityMap);
   const [activeTab, setActiveTab] = useState("classes");
   const [searchQuery, setSearchQuery] = useState("");
   const [programFilter, setProgramFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("current");
+
+  // Draft modal state
+  const [showSendModal, setShowSendModal] = useState(false);
+  const [discardingDrafts, setDiscardingDrafts] = useState(false);
+  const [applyingDrafts, setApplyingDrafts] = useState(false);
 
   // Panel state
   const [classPanel, setClassPanel] = useState(null);
@@ -134,6 +153,12 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
         setProgressMap(result.progressMap);
         setToday(result.today);
       }
+      // Also refresh drafts
+      const draftsRes = await fetch("/api/admin/drafts");
+      if (draftsRes.ok) {
+        const draftsData = await draftsRes.json();
+        setDrafts(draftsData.drafts || []);
+      }
     } catch (err) {
       console.error("Failed to refresh data:", err);
     }
@@ -166,13 +191,60 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
     setTimeout(() => setSaveMessage(null), 3000);
   };
 
+  // Build a flat map of all classes for draft operations
+  const classMap = useMemo(() => {
+    const map = {};
+    for (const district of data.districts) {
+      for (const school of district.schools || []) {
+        for (const cls of school.classes || []) {
+          map[cls.id] = { ...cls, school, district };
+        }
+      }
+    }
+    return map;
+  }, [data]);
+
+  // Build effective assignments map (confirmed + drafts merged)
+  const effectiveMap = useMemo(() => {
+    const allClasses = Object.values(classMap);
+    return getEffectiveAssignments(allClasses, drafts);
+  }, [classMap, drafts]);
+
+  // Helper to check if class needs an instructor (considering drafts)
+  const classNeedsInstructor = useCallback((cls) => {
+    const slots = slotsForClass(cls);
+    const classEffective = effectiveMap.get(cls.id) || {};
+
+    for (const slot of slots) {
+      const slotState = classEffective[slot];
+      // If slot is empty or being removed, it needs an instructor
+      if (!slotState || slotState.status === "empty" || slotState.status === "draft-remove") {
+        return true;
+      }
+    }
+    return false;
+  }, [effectiveMap]);
+
+  // Helper to check if class has any drafts
+  const classHasDrafts = useCallback((classId) => {
+    return drafts.some((d) => d.class_id === classId);
+  }, [drafts]);
+
   // Compute stats for filters
   const stats = useMemo(() => {
     let currentClasses = 0;
     let needInstructor = 0;
     let startingSoon = 0;
     let endedClasses = 0;
+    let draftsCount = 0;
     const schoolsWithCurrent = new Set();
+    const classesWithDrafts = new Set();
+
+    // Count classes with drafts
+    for (const draft of drafts) {
+      classesWithDrafts.add(draft.class_id);
+    }
+    draftsCount = classesWithDrafts.size;
 
     for (const district of data.districts) {
       for (const school of district.schools || []) {
@@ -184,13 +256,14 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
             startingSoon++;
             currentClasses++;
             schoolsWithCurrent.add(school.id);
+            // Also check needs instructor for starting soon
+            if (classNeedsInstructor(cls)) {
+              needInstructor++;
+            }
           } else {
             currentClasses++;
             schoolsWithCurrent.add(school.id);
-            const hasInstructor = cls.assignments?.some(
-              (a) => isInstructorSlot(a.slotType)
-            );
-            if (!hasInstructor) {
+            if (classNeedsInstructor(cls)) {
               needInstructor++;
             }
           }
@@ -203,9 +276,10 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
       needInstructor,
       startingSoon,
       endedClasses,
+      drafts: draftsCount,
       schoolsWithCurrent: schoolsWithCurrent.size,
     };
-  }, [data, progressMap]);
+  }, [data, progressMap, drafts, classNeedsInstructor]);
 
   // Filter classes - only show schools with matching classes
   const filteredData = useMemo(() => {
@@ -225,12 +299,11 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                 if (progress.status !== "ended") return false;
               } else if (statusFilter === "needInstructor") {
                 if (progress.status === "ended") return false;
-                const hasInstructor = cls.assignments?.some(
-                  (a) => isInstructorSlot(a.slotType)
-                );
-                if (hasInstructor) return false;
+                if (!classNeedsInstructor(cls)) return false;
               } else if (statusFilter === "startingSoon") {
                 if (progress.status !== "starts_soon") return false;
+              } else if (statusFilter === "drafts") {
+                if (!classHasDrafts(cls.id)) return false;
               }
 
               // Program filter
@@ -257,7 +330,41 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
         return { ...district, schools: filteredSchools };
       })
       .filter((district) => district.schools.length > 0);
-  }, [data, progressMap, searchQuery, programFilter, statusFilter]);
+  }, [data, progressMap, searchQuery, programFilter, statusFilter, classNeedsInstructor, classHasDrafts]);
+
+  // Handle discard all drafts
+  const handleDiscardDrafts = async () => {
+    if (!confirm("Discard all draft changes? This cannot be undone.")) return;
+    setDiscardingDrafts(true);
+    try {
+      await clearAllDraftsAction();
+      setDrafts([]);
+      showSaved("Drafts discarded");
+    } catch (err) {
+      showError(err.message || "Failed to discard drafts");
+    } finally {
+      setDiscardingDrafts(false);
+    }
+  };
+
+  // Handle apply drafts (called from SendAssignmentsModal)
+  const handleApplyDrafts = async (selectedDraftIds, sendEmails) => {
+    setApplyingDrafts(true);
+    try {
+      const { applyDraftsAction } = await import("@/lib/schedule/actions");
+      const result = await applyDraftsAction(selectedDraftIds, sendEmails);
+      if (result.error) {
+        throw new Error(result.error);
+      }
+      await refreshData();
+      setShowSendModal(false);
+      showSaved("Assignments sent");
+    } catch (err) {
+      showError(err.message || "Failed to apply drafts");
+    } finally {
+      setApplyingDrafts(false);
+    }
+  };
 
   // Open delete class modal
   const handleOpenDeleteClass = async (cls) => {
@@ -724,6 +831,18 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
         </div>
       )}
 
+      {/* Draft bar */}
+      {activeTab === "classes" && drafts.length > 0 && (
+        <DraftBar
+          drafts={drafts}
+          classMap={classMap}
+          onShowDraftsOnly={() => setStatusFilter("drafts")}
+          onDiscardDrafts={handleDiscardDrafts}
+          onReviewAndSend={() => setShowSendModal(true)}
+          discarding={discardingDrafts}
+        />
+      )}
+
       {/* Classes view */}
       {activeTab === "classes" && (
         <>
@@ -791,6 +910,7 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                 { key: "current", label: "Current", count: stats.currentClasses },
                 { key: "needInstructor", label: "Needs instructor", count: stats.needInstructor },
                 { key: "startingSoon", label: "Starting soon", count: stats.startingSoon },
+                { key: "drafts", label: "Drafts", count: stats.drafts },
                 { key: "ended", label: "Ended", count: stats.endedClasses },
               ].map(({ key, label, count }) => (
                 <button
@@ -847,6 +967,32 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
             </div>
           </div>
 
+          {/* Legend */}
+          {drafts.length > 0 && (
+            <div className={styles.legend}>
+              <span className={styles.legendItem}>
+                <span className={styles.legendAvatarSolid}>AB</span>
+                Sent to instructor
+              </span>
+              <span className={styles.legendItem}>
+                <span className={styles.legendAvatarDraft}>AB</span>
+                Draft, not sent
+              </span>
+              <span className={styles.legendItem}>
+                <span className={styles.legendAvatarOpen}>+</span>
+                Open spot
+              </span>
+              <span className={styles.legendItem}>
+                <span className={styles.legendAvatarWarn}>AB</span>
+                Outside their hours
+              </span>
+              <span className={styles.legendItem}>
+                <span className={styles.legendDraftTag}>Draft · not sent</span>
+                Class has unsent changes
+              </span>
+            </div>
+          )}
+
           {/* Districts list */}
           <div className={styles.districtsList}>
             {filteredData.length === 0 ? (
@@ -859,6 +1005,9 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
                   key={district.id}
                   district={district}
                   progressMap={progressMap}
+                  drafts={drafts}
+                  effectiveMap={effectiveMap}
+                  availabilityMap={availabilityMap}
                   onEditSchool={(school) => setSchoolPanel({ mode: "edit", schoolId: school.id, districtId: district.id })}
                   onAddClass={(school) => setClassPanel({ mode: "create", schoolId: school.id, districtId: district.id })}
                   onEditClass={(cls) => setClassPanel({ mode: "edit", classId: cls.id })}
@@ -1336,6 +1485,18 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
         onUpdate={handleUpdateOffDayTimePeriod}
         onDelete={handleDeleteOffDay}
       />
+
+      {/* Send assignments modal */}
+      <SendAssignmentsModal
+        isOpen={showSendModal}
+        onClose={() => setShowSendModal(false)}
+        drafts={drafts}
+        classMap={classMap}
+        instructorMap={{}}
+        warnings={[]}
+        onApply={handleApplyDrafts}
+        applying={applyingDrafts}
+      />
     </div>
   );
 }
@@ -1344,6 +1505,9 @@ export default function ProgramsClient({ initialData, progressMap: initialProgre
 function DistrictSection({
   district,
   progressMap,
+  drafts,
+  effectiveMap,
+  availabilityMap,
   onEditSchool,
   onAddClass,
   onEditClass,
@@ -1477,6 +1641,9 @@ function DistrictSection({
             key={school.id}
             school={school}
             progressMap={progressMap}
+            drafts={drafts}
+            effectiveMap={effectiveMap}
+            availabilityMap={availabilityMap}
             onEditSchool={() => onEditSchool(school)}
             onAddClass={() => onAddClass(school)}
             onEditClass={onEditClass}
@@ -1501,9 +1668,16 @@ function LinkIcon({ className }) {
 }
 
 // School card component
-function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass, onDeleteClass, onSyncBlockInstructors, statusFilter }) {
+function SchoolCard({ school, progressMap, drafts, effectiveMap, availabilityMap, onEditSchool, onAddClass, onEditClass, onDeleteClass, onSyncBlockInstructors, statusFilter }) {
   const hasInstructions = school.instructions?.trim();
   const isEndedView = statusFilter === "ended";
+
+  // Check if school has any drafts (used for menu items)
+  const _schoolHasDrafts = useMemo(() => {
+    return (school.classes || []).some((cls) =>
+      drafts.some((d) => d.class_id === cls.id)
+    );
+  }, [school.classes, drafts]);
 
   // Group classes into blocks
   const blocks = useMemo(() => {
@@ -1518,6 +1692,9 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
       <ClassRow
         cls={cls}
         progress={progressMap[cls.id] || {}}
+        drafts={drafts}
+        effectiveMap={effectiveMap}
+        availabilityMap={availabilityMap}
         onClick={() => onEditClass(cls)}
         onDelete={() => onDeleteClass(cls)}
         isFirst={isFirst}
@@ -1530,6 +1707,11 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
     const daysDisplay = block.days?.[0] || "";
     const timeRange = formatBlockTimeRange(block);
 
+    // Check if any class in block has drafts
+    const blockHasDrafts = block.classes.some((cls) =>
+      drafts.some((d) => d.class_id === cls.id)
+    );
+
     // Get instructors from first class (they should all be the same)
     const firstClass = block.classes[0];
     const instructors = INSTRUCTOR_SLOTS
@@ -1541,13 +1723,16 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
     const needsMore = assignedCount < instructorsNeeded;
 
     return (
-      <div key={block.id} className={styles.blockWrapper}>
+      <div key={block.id} className={`${styles.blockWrapper} ${blockHasDrafts ? styles.blockHasDrafts : ""}`}>
         {/* Block header */}
         <div className={styles.blockHeader}>
           <LinkIcon />
           <span className={styles.blockHeaderText}>
             Back to back · same instructors · {daysDisplay} {timeRange}
           </span>
+          {blockHasDrafts && (
+            <span className={styles.draftTag}>Draft · not sent</span>
+          )}
           {/* Staffing status */}
           {needsMore ? (
             <div className={`${styles.blockHeaderStatus} ${styles.needsInstructor}`}>
@@ -1650,21 +1835,122 @@ function SchoolCard({ school, progressMap, onEditSchool, onAddClass, onEditClass
   );
 }
 
-// Class row
-function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
+// Class row - redesigned with 4-column layout
+function ClassRow({ cls, progress, drafts = [], effectiveMap, availabilityMap = {}, onClick, onDelete, isFirst }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
 
   const isEnded = progress.status === "ended";
   const isStartingSoon = progress.status === "starts_soon";
   const program = cls.program || "wellness";
-  const daysDisplay = cls.days?.join(" & ") || "";
 
-  // Instructors
-  const instructors = INSTRUCTOR_SLOTS
-    .map((slot) => cls.assignments?.find((a) => a.slotType === slot)?.profile)
-    .filter(Boolean);
-  const hasInstructor = instructors.length > 0;
+  // Memoize days array to prevent dependency issues
+  const days = useMemo(() => cls.days || [], [cls.days]);
+
+  // Check if this class has any drafts
+  const classDrafts = useMemo(() => drafts.filter((d) => d.class_id === cls.id), [drafts, cls.id]);
+  const hasDrafts = classDrafts.length > 0;
+
+  // Get effective assignments for this class (memoized)
+  const classEffective = useMemo(() => effectiveMap?.get(cls.id) || {}, [effectiveMap, cls.id]);
+
+  // Check if times vary by day
+  const timesVary = classTimesVary(cls);
+
+  // Build time display - per-day or single line
+  const timeLines = useMemo(() => {
+    if (!timesVary) {
+      // All days same time - single line
+      const startTime = cls.time || "";
+      const endTime = cls.end_time || "";
+      const dayStr = days.join(" · ");
+      return [{ days: dayStr, time: startTime, endTime }];
+    }
+
+    // Times vary - show per-day
+    return days.map((day) => ({
+      days: day.toUpperCase(),
+      time: getTimeForDay(cls, day),
+      endTime: getEndTimeForDay(cls, day),
+    }));
+  }, [cls, days, timesVary]);
+
+  // Get slots for this class
+  const slots = useMemo(() => slotsForClass(cls), [cls]);
+  const instructorsNeeded = cls.instructors_needed || 1;
+
+  // Build instructor display data with effective states
+  const instructorDisplays = useMemo(() => {
+    const displays = [];
+
+    for (const slot of slots) {
+      const slotState = classEffective[slot];
+
+      if (!slotState || slotState.status === "empty") {
+        // Open spot
+        displays.push({ type: "open", slot });
+      } else if (slotState.status === "draft-new") {
+        // Draft assignment (new)
+        displays.push({
+          type: "draft",
+          slot,
+          profile: slotState.profile,
+          profileId: slotState.profileId,
+        });
+      } else if (slotState.status === "draft-replace") {
+        // Draft replacement
+        displays.push({
+          type: "draft",
+          slot,
+          profile: slotState.profile,
+          profileId: slotState.profileId,
+        });
+      } else if (slotState.status === "draft-remove") {
+        // Being removed - show as open
+        displays.push({ type: "open", slot });
+      } else {
+        // Confirmed
+        displays.push({
+          type: "confirmed",
+          slot,
+          profile: slotState.profile,
+          profileId: slotState.profileId,
+        });
+      }
+    }
+
+    return displays;
+  }, [slots, classEffective]);
+
+  // Count assigned vs needed
+  const assignedCount = instructorDisplays.filter((d) => d.type !== "open").length;
+  const needsMore = assignedCount < instructorsNeeded;
+  const openSlots = instructorsNeeded - assignedCount;
+
+  // Check for outside hours warnings
+  const outsideHoursNotes = useMemo(() => {
+    const notes = [];
+    for (const disp of instructorDisplays) {
+      if (disp.type === "open" || !disp.profileId) continue;
+
+      const avail = availabilityMap[disp.profileId];
+      if (!avail) continue;
+
+      const result = fitsClass(avail, cls);
+      if (result.status === "partial" && result.missDays?.length > 0) {
+        notes.push({
+          name: disp.profile?.full_name?.split(" ")[0] || "Instructor",
+          days: result.missDays,
+        });
+      } else if (result.status === "none") {
+        notes.push({
+          name: disp.profile?.full_name?.split(" ")[0] || "Instructor",
+          days: days,
+        });
+      }
+    }
+    return notes;
+  }, [instructorDisplays, availabilityMap, cls, days]);
 
   // Date display
   let dateDisplay = "";
@@ -1678,6 +1964,30 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
     dateDisplay = `Ongoing since ${formatDateShort(cls.start_date)}`;
   }
 
+  // Hours per day display (if times vary)
+  const hoursDisplay = useMemo(() => {
+    if (!timesVary) return null;
+    const parts = days.map((day) => {
+      const startTime = getTimeForDay(cls, day);
+      const endTime = getEndTimeForDay(cls, day);
+      if (startTime && endTime) {
+        const startMins = parseTimeToMinutes(startTime);
+        const endMins = parseTimeToMinutes(endTime);
+        if (startMins != null && endMins != null) {
+          const h = Math.round((endMins - startMins) / 60 * 10) / 10;
+          return `${day} ${h} hr${h !== 1 ? "s" : ""}`;
+        }
+      }
+      return null;
+    }).filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }, [cls, days, timesVary]);
+
+  // Staffing status text
+  const staffingText = needsMore
+    ? `${openSlots} of ${instructorsNeeded} open`
+    : `${assignedCount} of ${instructorsNeeded} staffed`;
+
   // Close menu on outside click
   useEffect(() => {
     if (!menuOpen) return;
@@ -1690,53 +2000,108 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [menuOpen]);
 
+  // Helper to parse time for hours calc
+  function parseTimeToMinutes(timeStr) {
+    if (!timeStr) return null;
+    const match12 = timeStr.match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i);
+    if (match12) {
+      let hours = parseInt(match12[1], 10);
+      const minutes = parseInt(match12[2], 10);
+      const ampm = match12[3]?.toLowerCase();
+      if (ampm === "pm" && hours !== 12) hours += 12;
+      if (ampm === "am" && hours === 12) hours = 0;
+      return hours * 60 + minutes;
+    }
+    return null;
+  }
+
   return (
     <div
-      className={`${styles.classRowWrapper} ${isEnded ? styles.classRowEnded : ""} ${isFirst ? "" : styles.classRowBorder}`}
+      className={`${styles.classRowWrapper} ${isEnded ? styles.classRowEnded : ""} ${isFirst ? "" : styles.classRowBorder} ${hasDrafts ? styles.classRowDraft : ""}`}
     >
       <button
         className={styles.classRow}
         onClick={onClick}
       >
-        <div
-          className={styles.programStripe}
-          style={{ background: programColor(program) }}
-        />
-        <div className={styles.classMain}>
+        {/* Column 1: Program and times */}
+        <div className={styles.classCol1}>
           <div className={styles.classFirstLine}>
-            <span className={styles.classDaysTime}>{daysDisplay} · {cls.time}</span>
             <span
               className={styles.programLabel}
               style={{ color: programColor(program) }}
             >
               {programShort(program)}
             </span>
-          </div>
-          <div className={styles.classSecondLine}>
-            {hasInstructor ? (
-              <div className={styles.instructorStack}>
-                {instructors.map((inst, idx) => (
-                  <span
-                    key={inst.id || idx}
-                    className={styles.avatar}
-                    style={{ background: getAvatarColor(inst.full_name), zIndex: instructors.length - idx }}
-                  >
-                    {inst.full_name?.charAt(0)}
-                  </span>
-                ))}
-                <span className={styles.instructorNames}>
-                  {instructors.map((i) => getShortName(i.full_name)).join(", ")}
-                </span>
-              </div>
-            ) : (
-              <div className={styles.needsInstructor}>
-                <span className={styles.alertDot} />
-                Needs an instructor
-              </div>
+            {hasDrafts && (
+              <span className={styles.draftTag}>Draft · not sent</span>
             )}
           </div>
+          <div className={styles.timeLines}>
+            {timeLines.map((line, idx) => (
+              <div key={idx} className={styles.timeLine}>
+                <span className={styles.timeDays}>{line.days}</span>
+                <span className={styles.timeRange}>
+                  {line.time}
+                  {line.endTime && ` to ${line.endTime}`}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className={styles.classRight}>
+
+        {/* Column 2: Instructors */}
+        <div className={styles.classCol2}>
+          <div className={styles.instructorStack}>
+            {instructorDisplays.slice(0, instructorsNeeded).map((disp) => {
+              if (disp.type === "open") {
+                return (
+                  <span key={disp.slot} className={styles.avatarOpen}>+</span>
+                );
+              }
+
+              // Check if outside hours
+              const isOutsideHours = outsideHoursNotes.some(
+                (n) => n.name === disp.profile?.full_name?.split(" ")[0]
+              );
+
+              const avatarClass = disp.type === "draft"
+                ? styles.avatarDraft
+                : isOutsideHours
+                  ? styles.avatarWarn
+                  : styles.avatar;
+
+              return (
+                <span
+                  key={disp.slot}
+                  className={avatarClass}
+                  style={disp.type === "confirmed" && !isOutsideHours ? { background: getAvatarColor(disp.profile?.full_name) } : undefined}
+                >
+                  {disp.profile?.full_name?.charAt(0) || "?"}
+                </span>
+              );
+            })}
+            <span className={styles.instructorNames}>
+              {instructorDisplays
+                .filter((d) => d.type !== "open")
+                .map((d) => getShortName(d.profile?.full_name))
+                .join(", ")}
+            </span>
+          </div>
+          {needsMore && (
+            <div className={styles.needsInstructor}>
+              <span className={styles.alertDot} />
+              Needs {openSlots} more · {assignedCount} of {instructorsNeeded}
+            </div>
+          )}
+          {outsideHoursNotes.length > 0 && (
+            <div className={styles.outsideHoursNote}>
+              {outsideHoursNotes.map((n) => `${n.name} is outside hours ${n.days.join(", ")}`).join("; ")}
+            </div>
+          )}
+        </div>
+
+        {/* Column 3: Dates and staffing */}
+        <div className={styles.classCol3}>
           <span className={`${styles.dateDisplay} ${isStartingSoon ? styles.dateStartsSoon : ""}`}>
             {dateDisplay}
           </span>
@@ -1753,7 +2118,15 @@ function ClassRow({ cls, progress, onClick, onDelete, isFirst }) {
               </span>
             </div>
           )}
+          {hoursDisplay && (
+            <span className={styles.hoursDisplay}>{hoursDisplay}</span>
+          )}
+          <span className={`${styles.staffingStatus} ${needsMore ? styles.staffingNeed : styles.staffingOk}`}>
+            {staffingText}
+          </span>
         </div>
+
+        {/* Column 4: Chevron */}
         <svg className={styles.chevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <polyline points="9 18 15 12 9 6" />
         </svg>

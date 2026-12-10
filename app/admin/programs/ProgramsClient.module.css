@@ -235,6 +235,92 @@
   color: #999;
 }
 
+/* Legend */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 12px 16px;
+  background: #F9FAFB;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendAvatarSolid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #3E8FA0;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.legendAvatarDraft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #FFF7EE;
+  color: #E08A3A;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 600;
+  outline: 2px dashed #E08A3A;
+  outline-offset: -2px;
+}
+
+.legendAvatarOpen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #fff;
+  color: #9CA3AF;
+  border: 2px dashed #C3CCE2;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.legendAvatarWarn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  background: #3E8FA0;
+  color: #fff;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #E8A33D;
+}
+
+.legendDraftTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: #FFF7EE;
+  border: 1px solid #F5C99A;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #E08A3A;
+}
+
 /* Districts list */
 .districtsList {
   display: flex;
@@ -515,6 +601,11 @@
   background: #F5FBFC;
   border-radius: 16px;
   overflow: hidden;
+}
+
+.blockWrapper.blockHasDrafts {
+  background: repeating-linear-gradient(135deg, #FFFCF7 0 10px, #FFF8EE 10px 20px);
+  border-color: #F5C99A;
 }
 
 .blockHeader {
@@ -820,6 +911,168 @@
 
 .classRowWrapper.classRowEnded {
   opacity: 0.6;
+}
+
+/* Draft row striped background */
+.classRowWrapper.classRowDraft {
+  background: repeating-linear-gradient(135deg, #FFFCF7 0 10px, #FFF8EE 10px 20px);
+}
+
+/* New 4-column class row layout */
+.classCol1 {
+  flex: 1.2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.classCol2 {
+  flex: 1.5;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.classCol3 {
+  width: 150px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-end;
+  text-align: right;
+}
+
+/* Draft tag */
+.draftTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  background: #FFF7EE;
+  border: 1px solid #F5C99A;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #E08A3A;
+  margin-left: 8px;
+}
+
+/* Time lines */
+.timeLines {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeLine {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.timeDays {
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 36px;
+}
+
+.timeRange {
+  color: var(--ink-soft);
+}
+
+/* Avatar variants */
+.avatarDraft {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: #FFF7EE;
+  color: #E08A3A;
+  outline: 2px dashed #E08A3A;
+  outline-offset: -2px;
+  flex-shrink: 0;
+}
+
+.avatarOpen {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+  background: #fff;
+  color: #9CA3AF;
+  border: 2px dashed #C3CCE2;
+  flex-shrink: 0;
+}
+
+.avatarWarn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: #3E8FA0;
+  color: #fff;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #E8A33D;
+  flex-shrink: 0;
+}
+
+.avatarDraft + .avatar,
+.avatarDraft + .avatarDraft,
+.avatarDraft + .avatarOpen,
+.avatarDraft + .avatarWarn,
+.avatarOpen + .avatar,
+.avatarOpen + .avatarDraft,
+.avatarOpen + .avatarOpen,
+.avatarOpen + .avatarWarn,
+.avatarWarn + .avatar,
+.avatarWarn + .avatarDraft,
+.avatarWarn + .avatarOpen,
+.avatarWarn + .avatarWarn,
+.avatar + .avatarDraft,
+.avatar + .avatarOpen,
+.avatar + .avatarWarn {
+  margin-left: -10px;
+}
+
+/* Outside hours note */
+.outsideHoursNote {
+  font-size: 12px;
+  color: #E8A33D;
+  font-style: italic;
+}
+
+/* Hours display */
+.hoursDisplay {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* Staffing status */
+.staffingStatus {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.staffingOk {
+  color: #10B981;
+}
+
+.staffingNeed {
+  color: #C2453C;
 }
 
 /* Class menu button */

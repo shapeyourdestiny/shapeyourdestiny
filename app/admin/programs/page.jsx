@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { getScheduleData } from "@/lib/schedule/queries";
 import { getClassProgress } from "@/lib/schedule/sessions";
+import { getDraftsAction } from "@/lib/schedule/actions";
+import { getAllAvailability } from "@/lib/availability/queries";
 import ProgramsClient from "./ProgramsClient";
 
 export const metadata = {
@@ -43,9 +45,20 @@ export default async function AdminProgramsPage() {
     redirect("/instructor/dashboard");
   }
 
-  // Fetch schedule data
-  const scheduleData = await getScheduleData();
+  // Fetch schedule data, drafts, and availability in parallel
+  const [scheduleData, draftsResult, availabilityList] = await Promise.all([
+    getScheduleData(),
+    getDraftsAction(),
+    getAllAvailability(),
+  ]);
   const today = formatDateLA(new Date());
+  const drafts = draftsResult?.drafts || [];
+
+  // Build availability map keyed by profile_id
+  const availabilityMap = {};
+  for (const avail of availabilityList) {
+    availabilityMap[avail.profile_id] = avail;
+  }
 
   // Compute session progress for each class
   const classesWithProgress = [];
@@ -113,6 +126,8 @@ export default async function AdminProgramsPage() {
       initialData={scheduleData}
       progressMap={progressMap}
       today={today}
+      drafts={drafts}
+      availabilityMap={availabilityMap}
     />
   );
 }
