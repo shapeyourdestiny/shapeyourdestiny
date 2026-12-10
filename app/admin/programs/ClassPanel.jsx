@@ -242,6 +242,9 @@ export default function ClassPanel({
   const [deleteModal, setDeleteModal] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
+  // Live change confirmation state (for classes that have already started)
+  const [pendingLiveChange, setPendingLiveChange] = useState(null);
+
   // Get instructors from data
   const instructors = data.instructors || [];
 
@@ -590,19 +593,33 @@ export default function ClassPanel({
     }
   };
 
-  const handleAssignInstructor = async (profileId, slotType) => {
+  const handleAssignInstructor = async (profileId, slotType, confirmedLive = false) => {
     setLoading(true);
     try {
+      let result;
       // If this class is part of a block, assign to all classes in the block
       if (classBlock) {
-        const result = await assignInstructorToBlockAction(classBlock.classIds, profileId, slotType);
-        if (result.error) {
-          setError(result.error);
-          return;
-        }
+        result = await assignInstructorToBlockAction(classBlock.classIds, profileId, slotType, confirmedLive);
       } else {
-        await assignInstructorAction(classId, profileId, slotType);
+        result = await assignInstructorAction(classId, profileId, slotType, null, confirmedLive);
       }
+
+      // Check if we need confirmation (class has already started)
+      if (result?.error === "CLASS_ALREADY_STARTED" || result?.error === "BLOCK_HAS_STARTED_CLASSES") {
+        setPendingLiveChange({
+          type: "assign",
+          profileId,
+          slotType,
+          message: result.message || "This class has already started. The instructor will see this change immediately.",
+        });
+        return;
+      }
+
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+
       await onSave();
       setShowInstructorPicker(null);
     } catch (err) {
@@ -612,25 +629,51 @@ export default function ClassPanel({
     }
   };
 
-  const handleUnassignInstructor = async (slotType) => {
+  const handleUnassignInstructor = async (slotType, confirmedLive = false) => {
     setLoading(true);
     try {
+      let result;
       // If this class is part of a block, unassign from all classes in the block
       if (classBlock) {
-        const result = await unassignInstructorFromBlockAction(classBlock.classIds, slotType);
-        if (result.error) {
-          setError(result.error);
-          return;
-        }
+        result = await unassignInstructorFromBlockAction(classBlock.classIds, slotType, confirmedLive);
       } else {
-        await unassignInstructorAction(classId, slotType);
+        result = await unassignInstructorAction(classId, slotType, null, confirmedLive);
       }
+
+      // Check if we need confirmation (class has already started)
+      if (result?.error === "CLASS_ALREADY_STARTED" || result?.error === "BLOCK_HAS_STARTED_CLASSES") {
+        setPendingLiveChange({
+          type: "unassign",
+          slotType,
+          message: result.message || "This class has already started. The instructor will be removed immediately.",
+        });
+        return;
+      }
+
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+
       await onSave();
     } catch (err) {
       setError(err.message || "Failed to unassign");
     } finally {
       setLoading(false);
     }
+  };
+
+  // Handle confirmed live change (for classes that have already started)
+  const handleConfirmLiveChange = async () => {
+    if (!pendingLiveChange) return;
+
+    if (pendingLiveChange.type === "assign") {
+      await handleAssignInstructor(pendingLiveChange.profileId, pendingLiveChange.slotType, true);
+    } else if (pendingLiveChange.type === "unassign") {
+      await handleUnassignInstructor(pendingLiveChange.slotType, true);
+    }
+
+    setPendingLiveChange(null);
   };
 
   return (
@@ -1288,6 +1331,36 @@ export default function ClassPanel({
             onArchive={handleArchive}
             onCancel={() => setDeleteModal(null)}
           />
+        )}
+
+        {/* Live change confirmation modal */}
+        {pendingLiveChange && (
+          <>
+            <div className={styles.confirmOverlay} onClick={() => setPendingLiveChange(null)} />
+            <div className={styles.confirmModal}>
+              <h3>This class has already started</h3>
+              <p>{pendingLiveChange.message}</p>
+              <p className={styles.confirmWarning}>
+                They&apos;ll see this change right away and get an email notification.
+              </p>
+              <div className={styles.confirmActions}>
+                <button
+                  className={styles.cancelBtn}
+                  onClick={() => setPendingLiveChange(null)}
+                  disabled={loading}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={styles.confirmBtn}
+                  onClick={handleConfirmLiveChange}
+                  disabled={loading}
+                >
+                  {loading ? "Saving..." : "Yes, make this change"}
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </>
