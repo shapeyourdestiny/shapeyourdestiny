@@ -280,8 +280,8 @@ export default function ClassPanel({
         isRemoving: false,
         previousProfile: allDaysState.previousProfile,
       });
-    } else if (allDaysState?.status === "draft-remove") {
-      // Add remove entry
+    } else if (allDaysState?.status === "draft-remove" && allDaysState.previousProfile) {
+      // Add remove entry only if we have previous profile to show
       weekdayAssignments.push({
         weekday: null,
         weekdayLabel: "All days",
@@ -307,8 +307,8 @@ export default function ClassPanel({
             isRemoving: false,
             previousProfile: dayState.previousProfile,
           });
-        } else if (dayState?.status === "draft-remove") {
-          // Add remove entry
+        } else if (dayState?.status === "draft-remove" && dayState.previousProfile) {
+          // Add remove entry only if we have previous profile to show
           weekdayAssignments.push({
             weekday: day,
             weekdayLabel: day,
