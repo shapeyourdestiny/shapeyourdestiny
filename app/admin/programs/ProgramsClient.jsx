@@ -232,22 +232,16 @@ export default function ProgramsClient({
     if (drafts.some((d) => d.class_id === classId)) {
       return true;
     }
-    // Check if class has no instructors (also a draft state)
+    // Check if class has no instructors assigned (also a draft state)
     const cls = classMap[classId];
     if (cls) {
-      const slots = slotsForClass(cls);
-      const classEffective = effectiveMap.get(classId) || {};
-      // If ALL slots are empty, it's a draft
-      const allEmpty = slots.every((slot) => {
-        const slotState = classEffective[slot];
-        return !slotState || slotState.status === "empty";
-      });
-      if (allEmpty) {
+      // If class has no assignments at all, it's a draft
+      if (!cls.assignments || cls.assignments.length === 0) {
         return true;
       }
     }
     return false;
-  }, [drafts, classMap, effectiveMap]);
+  }, [drafts, classMap]);
 
   // Compute stats for filters
   const stats = useMemo(() => {
