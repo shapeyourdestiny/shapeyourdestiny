@@ -21,7 +21,7 @@ import DeleteClassModal from "./DeleteClassModal";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { getClassBlocks, getBlockForClass } from "@/lib/schedule/class-blocks";
 import { slotsForClass, slotLabel } from "@/lib/schedule/slots";
-import { PROGRAMS, programLabel, programShort } from "@/lib/programs";
+import { PROGRAMS, programLabel } from "@/lib/programs";
 
 const DAY_OPTIONS = [
   { value: "Mon", label: "Mon" },
@@ -120,9 +120,9 @@ export default function ClassPanel({
         .find((s) => s.id === schoolId)
     : null;
 
-  // Get holidays and program off days from data
-  const holidays = data.holidays || [];
-  const allProgramOffDays = data.programOffDays || [];
+  // Get holidays and program off days from data (memoized to prevent unnecessary recalcs)
+  const holidays = useMemo(() => data.holidays || [], [data.holidays]);
+  const allProgramOffDays = useMemo(() => data.programOffDays || [], [data.programOffDays]);
 
   // Get initial end date - prefer stored end_date, fallback to computed from target_sessions
   const initialEndDate = useMemo(() => {
