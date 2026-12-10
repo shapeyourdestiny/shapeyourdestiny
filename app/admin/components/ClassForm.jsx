@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import styles from "./ClassForm.module.css";
-import { createClassWithProgramAction, updateClassAction } from "@/lib/schedule/actions";
+import { createClassWithProgramAction, updateClassAction, addToDraftAction } from "@/lib/schedule/actions";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
 import { PROGRAMS } from "@/lib/programs";
 import { slotsForClass, slotLabel } from "@/lib/schedule/slots";
@@ -437,8 +437,10 @@ export default function ClassForm({
         targetSessions = Math.max(...Object.values(countsByDay));
       }
 
+      let newClassId = null;
+
       if (mode === "add") {
-        await createClassWithProgramAction({
+        const result = await createClassWithProgramAction({
           schoolId,
           program,
           days: selectedDays,
@@ -452,6 +454,32 @@ export default function ClassForm({
           instructorsNeeded,
           isReviewDay: false,
         });
+        newClassId = result?.id;
+
+        // Create draft assignments for any instructors selected during creation
+        if (newClassId && Object.keys(draftAssignments).length > 0) {
+          for (const [slot, assignments] of Object.entries(draftAssignments)) {
+            if (sameInstructorsEveryDay && assignments.all) {
+              // Same instructor every day - create one draft without weekday
+              await addToDraftAction(newClassId, slot, assignments.all, "assign", null);
+            } else {
+              // Different instructors per day - create draft for each day
+              for (const [day, instructorId] of Object.entries(assignments)) {
+                if (day !== "all" && instructorId) {
+                  await addToDraftAction(newClassId, slot, instructorId, "assign", day);
+                }
+              }
+              // Also check 'all' as fallback for days without specific assignment
+              if (assignments.all) {
+                // Only create 'all' draft if there are no per-day assignments
+                const hasPerDay = Object.entries(assignments).some(([k, v]) => k !== "all" && v);
+                if (!hasPerDay) {
+                  await addToDraftAction(newClassId, slot, assignments.all, "assign", null);
+                }
+              }
+            }
+          }
+        }
       } else {
         await updateClassAction(existingClass.id, {
           program,
