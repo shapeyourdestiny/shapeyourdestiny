@@ -409,7 +409,7 @@ export default function InstructorSchedule({ nextSession, classes, calendarEnabl
                   <div className={styles.classSchool}>{cls.school.name}</div>
 
                   <div className={styles.classSchedule}>
-                    {cls.daysDisplay} · {cls.timesVary ? cls.timeDisplay : formatTime(cls.time)}
+                    {cls.daysDisplay} · {cls.timeDisplay || formatTime(cls.time)}
                     {cls.timesVary && (
                       <span className={styles.timesVaryNote}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">

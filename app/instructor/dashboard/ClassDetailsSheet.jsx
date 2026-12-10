@@ -163,7 +163,7 @@ export default function ClassDetailsSheet({ classData, onClose }) {
             </span>
             <h2 id="sheet-title" className={styles.schoolName}>{school.name}</h2>
             <p className={styles.scheduleText}>
-              {daysDisplay} · {timesVary ? timeDisplay : time}
+              {daysDisplay} · {timeDisplay || time}
             </p>
             {timesVary && (
               <div className={styles.timesVaryBanner}>
