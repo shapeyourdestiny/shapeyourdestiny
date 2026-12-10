@@ -270,7 +270,7 @@ export default function ClassPanel({
 
     // Check if there's an ALL days assignment
     const allDaysState = byWeekday["ALL"];
-    if (allDaysState && allDaysState.profileId) {
+    if (allDaysState && allDaysState.profileId && allDaysState.profile) {
       weekdayAssignments.push({
         weekday: null,
         weekdayLabel: "All days",
@@ -279,7 +279,8 @@ export default function ClassPanel({
         isRemoving: false,
         previousProfile: allDaysState.previousProfile,
       });
-    } else if (allDaysState?.status === "draft-remove") {
+    } else if (allDaysState?.status === "draft-remove" && allDaysState.previousProfile) {
+      // Only add remove entry if we have the previous profile to display
       weekdayAssignments.push({
         weekday: null,
         weekdayLabel: "All days",
@@ -294,7 +295,7 @@ export default function ClassPanel({
     if (!allDaysState?.profileId && !allDaysState?.status) {
       for (const day of classDays) {
         const dayState = byWeekday[day];
-        if (dayState && dayState.profileId) {
+        if (dayState && dayState.profileId && dayState.profile) {
           weekdayAssignments.push({
             weekday: day,
             weekdayLabel: day,
@@ -303,7 +304,8 @@ export default function ClassPanel({
             isRemoving: false,
             previousProfile: dayState.previousProfile,
           });
-        } else if (dayState?.status === "draft-remove") {
+        } else if (dayState?.status === "draft-remove" && dayState.previousProfile) {
+          // Only add remove entry if we have the previous profile to display
           weekdayAssignments.push({
             weekday: day,
             weekdayLabel: day,
@@ -322,6 +324,8 @@ export default function ClassPanel({
         (a) => a.slotType === slot || a.slot_type === slot
       );
       for (const a of slotConfirmed) {
+        // Only add entries that have a valid profile to display
+        if (!a.profile) continue;
         weekdayAssignments.push({
           weekday: a.weekday || null,
           weekdayLabel: a.weekday || "All days",
