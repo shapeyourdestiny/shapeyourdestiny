@@ -140,6 +140,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
   const router = useRouter();
   const [showFullTerm, setShowFullTerm] = useState(false);
   const [showOlderTerms, setShowOlderTerms] = useState(false);
+  const [expandedPeriods, setExpandedPeriods] = useState([]);
 
   // Get first name for personalization
   const firstName = useMemo(() => {
@@ -155,7 +156,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
     return `${y}-${m}-${day}`;
   }, []);
 
-  const { stats, weeklyPattern, sessions, conflicts, classHistory } = scheduleData || {};
+  const { stats, weeklyPattern, schedulePeriods, periodBreaks, sessions, conflicts, classHistory } = scheduleData || {};
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
   // Format date range for class history
@@ -341,48 +342,151 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
       <div className={styles.scheduleCard}>
         <div className={styles.scheduleCardHeader}>
           <h3>Weekly pattern</h3>
-          <span className={styles.scheduleCardSub}>What they teach each week this term</span>
+          <span className={styles.scheduleCardSub}>What {firstName} teaches, by schedule period</span>
         </div>
-        <div className={styles.weeklyPattern}>
-          {WEEKDAYS.map((day) => {
-            const dayClasses = weeklyPattern[day] || [];
-            const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
-            const isFree = dayClasses.length === 0;
+
+        {/* Schedule Periods */}
+        {schedulePeriods && schedulePeriods.length > 0 ? (
+          schedulePeriods.map((period, periodIdx) => {
+            // Skip collapsed periods (render them as collapsed rows)
+            if (period.collapsed && !expandedPeriods.includes(periodIdx)) {
+              return (
+                <div
+                  key={periodIdx}
+                  className={styles.collapsedPeriod}
+                  onClick={() => setExpandedPeriods([...expandedPeriods, periodIdx])}
+                >
+                  <span className={styles.collapsedDot} />
+                  <b>{period.title}</b>
+                  <span className={styles.collapsedInfo}>
+                    {period.classCount} {period.classCount === 1 ? "class" : "classes"} · {period.schools?.join(", ")}
+                  </span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </div>
+              );
+            }
+
+            const isNow = period.type === "now";
+            const pattern = period.pattern || {};
 
             return (
-              <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
-                <div className={styles.patternDayHeader}>
-                  <b>{day}</b>
-                  <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
+              <div key={periodIdx} className={`${styles.periodSection} ${isNow ? styles.periodNow : styles.periodUpcoming}`}>
+                <div className={styles.periodHeader}>
+                  <span className={styles.periodDot} />
+                  <b>{period.title}</b>
+                  <span className={styles.periodRange}>
+                    {period.periodName ? `${period.periodName} · ` : ""}{period.dateRange}
+                  </span>
+                  <em className={styles.periodHours}>{period.hoursLabel}</em>
+                  {period.tag && (
+                    <span className={`${styles.periodTag} ${isNow ? styles.periodTagNow : styles.periodTagUpcoming}`}>
+                      {period.tag}
+                    </span>
+                  )}
                 </div>
-                {isFree ? (
-                  <div className={styles.patternFree}>Free</div>
-                ) : (
-                  dayClasses.map((cls, idx) => {
-                    const programClass = getProgramClass(cls.program);
+                {period.contextLine && (
+                  <div className={styles.periodContext}>{period.contextLine}</div>
+                )}
+                <div className={styles.weeklyPattern}>
+                  {WEEKDAYS.map((day) => {
+                    const dayClasses = pattern[day] || [];
+                    const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
+                    const isFree = dayClasses.length === 0;
+
+                    // For Now period, use real dates; for Upcoming, use weekday names
+                    const dayLabel = isNow && period.weekDates?.[day]
+                      ? `${day} ${new Date(period.weekDates[day] + "T00:00:00").getDate()}`
+                      : day;
+
+                    // Check if this day's sessions are "done" (past sessions in Now)
+                    const dayDate = period.weekDates?.[day];
+                    const isDone = isNow && dayDate && dayDate < today;
+                    const isLastSession = isNow && dayDate && dayDate === period.lastSessionDate;
+
                     return (
-                      <div
-                        key={idx}
-                        className={`${styles.patternClass} ${programClass ? styles[programClass] : ""}`}
-                      >
-                        <span className={styles.patternClassProgram}>
-                          {getProgramLabel(cls.program)}
-                        </span>
-                        <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
-                        <span className={styles.patternClassName}>{cls.schoolName}</span>
-                        {cls.coInstructors && cls.coInstructors.length > 0 && (
-                          <span className={styles.patternClassWith}>
-                            with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
-                          </span>
+                      <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
+                        <div className={styles.patternDayHeader}>
+                          <b>{dayLabel}</b>
+                          <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
+                        </div>
+                        {isFree ? (
+                          <div className={styles.patternFree}>Free</div>
+                        ) : (
+                          dayClasses.map((cls, idx) => {
+                            const programClass = getProgramClass(cls.program);
+                            return (
+                              <div
+                                key={idx}
+                                className={`${styles.patternClass} ${programClass ? styles[programClass] : styles.wellness} ${isDone ? styles.patternPast : ""}`}
+                              >
+                                <span className={styles.patternClassProgram}>
+                                  {getProgramLabel(cls.program)}
+                                </span>
+                                <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
+                                <span className={styles.patternClassName}>{cls.schoolName}</span>
+                                {cls.coInstructors && cls.coInstructors.length > 0 && (
+                                  <span className={styles.patternClassWith}>
+                                    with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
+                                  </span>
+                                )}
+                                {isDone && <span className={styles.patternNote}>Done</span>}
+                                {isLastSession && !isDone && <span className={`${styles.patternNote} ${styles.patternNoteLast}`}>Last session</span>}
+                              </div>
+                            );
+                          })
                         )}
                       </div>
                     );
-                  })
-                )}
+                  })}
+                </div>
               </div>
             );
-          })}
-        </div>
+          })
+        ) : (
+          // Fallback: use legacy weeklyPattern if no schedule periods
+          <div className={styles.weeklyPattern}>
+            {WEEKDAYS.map((day) => {
+              const dayClasses = weeklyPattern[day] || [];
+              const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
+              const isFree = dayClasses.length === 0;
+
+              return (
+                <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
+                  <div className={styles.patternDayHeader}>
+                    <b>{day}</b>
+                    <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
+                  </div>
+                  {isFree ? (
+                    <div className={styles.patternFree}>Free</div>
+                  ) : (
+                    dayClasses.map((cls, idx) => {
+                      const programClass = getProgramClass(cls.program);
+                      return (
+                        <div
+                          key={idx}
+                          className={`${styles.patternClass} ${programClass ? styles[programClass] : styles.wellness}`}
+                        >
+                          <span className={styles.patternClassProgram}>
+                            {getProgramLabel(cls.program)}
+                          </span>
+                          <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
+                          <span className={styles.patternClassName}>{cls.schoolName}</span>
+                          {cls.coInstructors && cls.coInstructors.length > 0 && (
+                            <span className={styles.patternClassWith}>
+                              with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Upcoming Sessions Card */}
@@ -406,7 +510,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
           </div>
         </div>
 
-        {weeksToShow.map((weekKey) => {
+        {weeksToShow.map((weekKey, weekIdx) => {
           const weekSessions = sessionsByWeek.get(weekKey) || [];
           const weekLabel = getWeekLabel(weekKey, today);
           const weekRange = getWeekRange(weekKey);
@@ -422,18 +526,43 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
             sessionsByDate.get(s.date).push(s);
           }
 
+          // Check for period breaks to show before this week
+          const firstSessionDate = weekSessions[0]?.date;
+          const breaksToShow = (periodBreaks || []).filter(b =>
+            b.beforeDate && firstSessionDate && b.beforeDate <= firstSessionDate &&
+            (weekIdx === 0 || b.afterDate >= (sessionsByWeek.get(weeksToShow[weekIdx - 1])?.[0]?.date || ""))
+          );
+
           return (
-            <div key={weekKey} className={styles.upcomingWeek}>
-              <div className={`${styles.weekHeader} ${isCurrentWeek ? styles.current : ""}`}>
-                <b>{weekLabel}</b>
-                <span>{weekRange}</span>
-                <em className={styles.weekHeaderPill}>
-                  {weekInfo.hours} hrs
-                  {weekInfo.outDays.length > 0 && ` · out ${weekInfo.outDays.join(", ")}`}
-                </em>
-              </div>
-              <div className={styles.sessionRows}>
-                {weekSessions.map((session) => {
+            <div key={weekKey}>
+              {/* Show period breaks before this week */}
+              {breaksToShow.map((brk, brkIdx) => (
+                <div key={`brk-${brkIdx}`}>
+                  {brk.type === "break" && (
+                    <div className={styles.breakDivider}>
+                      <span>{brk.breakName} · {brk.label}</span>
+                    </div>
+                  )}
+                  {brk.type === "periodStart" && (
+                    <div className={styles.periodStartBar}>
+                      <b>{brk.title} starts</b>
+                      <span>{brk.subtitle}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              <div className={styles.upcomingWeek}>
+                <div className={`${styles.weekHeader} ${isCurrentWeek ? styles.current : ""}`}>
+                  <b>{weekLabel}</b>
+                  <span>{weekRange}</span>
+                  <em className={styles.weekHeaderPill}>
+                    {weekInfo.hours} hrs
+                    {weekInfo.outDays.length > 0 && ` · out ${weekInfo.outDays.join(", ")}`}
+                  </em>
+                </div>
+                <div className={styles.sessionRows}>
+                  {weekSessions.map((session) => {
                   const dateObj = new Date(session.date + "T00:00:00");
                   const dayNum = dateObj.getDate();
                   const programClass = getProgramClass(session.program);
@@ -535,6 +664,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
                     </div>
                   );
                 })}
+                </div>
               </div>
             </div>
           );
