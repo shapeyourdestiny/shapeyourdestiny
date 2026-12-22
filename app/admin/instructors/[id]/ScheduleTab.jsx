@@ -643,10 +643,10 @@ export default function ScheduleTab({ scheduleData, instructorName }) {
             </div>
             <div className={styles.historySummary}>
               <span className={styles.historyPill}>
-                <b>{classHistory.totalSessionsTaught}</b> sessions taught
+                <b>{classHistory.totalSessionsTaught}</b> sessions taught all time
               </span>
               <span className={styles.historyPill}>
-                <b>{classHistory.totalHours} hrs</b> incl. covers
+                <b>{classHistory.totalHours} hrs</b> all time incl. covers
               </span>
               {classHistory.coversForOthers && classHistory.coversForOthers.length > 0 && (
                 <span className={styles.historyPill}>
@@ -674,12 +674,23 @@ export default function ScheduleTab({ scheduleData, instructorName }) {
                     <div
                       key={clsIdx}
                       className={styles.historyRow}
-                      onClick={() => router.push(`/admin/programs?class=${cls.classId}`)}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        router.push(`/admin/programs?class=${cls.classId}`);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          router.push(`/admin/programs?class=${cls.classId}`);
+                        }
+                      }}
                       style={{ cursor: "pointer" }}
                     >
                       <div className={styles.historySchool}>
-                        <b>{cls.schoolName}</b>
-                        <span className={`${styles.programPill} ${programClass ? styles[programClass] : ""}`}>
+                        <b title={cls.schoolName}>{cls.schoolName}</b>
+                        <span className={`${styles.programPill} ${styles[programClass || "wellness"]}`}>
                           {getProgramLabel(cls.program)}
                         </span>
                       </div>
@@ -747,14 +758,18 @@ export default function ScheduleTab({ scheduleData, instructorName }) {
             </div>
           ))}
 
-          {/* Show older terms button */}
-          {!showOlderTerms && classHistory.terms.length > 1 && (
+          {/* Show/Hide older terms button */}
+          {classHistory.terms.length > 1 && (
             <button
               type="button"
               className={styles.showMoreBtn}
-              onClick={() => setShowOlderTerms(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                setShowOlderTerms(!showOlderTerms);
+              }}
             >
-              Show older terms
+              {showOlderTerms ? "Hide older terms" : "Show older terms"}
             </button>
           )}
         </div>

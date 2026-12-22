@@ -2157,6 +2157,11 @@
   color: #A23E60;
 }
 
+.programPill.wellness {
+  background: #E3E8F5;
+  color: #1F3168;
+}
+
 /* Team/Co-instructors */
 .sessionTeam {
   display: flex;
@@ -2432,7 +2437,12 @@
   font-family: 'Baloo 2', sans-serif;
   font-weight: 700;
   font-size: 15px;
-  line-height: 1.1;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 200px;
 }
 
 .historyDays {
