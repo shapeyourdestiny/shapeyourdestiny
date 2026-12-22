@@ -9,7 +9,6 @@ import {
   deleteInstructorAction,
   sendPasswordResetAction,
   updateInstructorAction,
-  updateInstructorDistrictsAction,
   sendInviteEmailAction,
   cancelInviteAction,
   updatePayRateAction,
@@ -92,9 +91,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   // Edit form state
   const [fullName, setFullName] = useState(instructor.full_name || "");
   const [phone, setPhone] = useState(instructor.phone || "");
-  const [selectedDistrictIds, setSelectedDistrictIds] = useState(
-    instructor.districts?.map((d) => d.id) || []
-  );
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
 
   // Invite state
   const [inviteEmail, setInviteEmail] = useState(inviteDetails?.sent_to || "");
@@ -215,20 +212,11 @@ export default function InstructorDetail({ instructor, districts = [], notesData
   const handleStartEdit = () => {
     setFullName(instructor.full_name || "");
     setPhone(instructor.phone || "");
-    setSelectedDistrictIds(instructor.districts?.map((d) => d.id) || []);
     setEditing(true);
   };
 
   const handleCancelEdit = () => {
     setEditing(false);
-  };
-
-  const handleToggleDistrict = (districtId) => {
-    setSelectedDistrictIds((prev) =>
-      prev.includes(districtId)
-        ? prev.filter((id) => id !== districtId)
-        : [...prev, districtId]
-    );
   };
 
   const handleSaveEdit = async () => {
@@ -240,22 +228,10 @@ export default function InstructorDetail({ instructor, districts = [], notesData
       phone: phone.trim(),
     });
 
-    if (profileResult.error) {
-      alert(profileResult.error);
-      setLoading(false);
-      return;
-    }
-
-    // Update districts
-    const districtsResult = await updateInstructorDistrictsAction(
-      instructor.id,
-      selectedDistrictIds
-    );
-
     setLoading(false);
 
-    if (districtsResult.error) {
-      alert(districtsResult.error);
+    if (profileResult.error) {
+      alert(profileResult.error);
     } else {
       setEditing(false);
       router.refresh();
@@ -373,93 +349,135 @@ export default function InstructorDetail({ instructor, districts = [], notesData
         Instructors
       </button>
 
-      {/* Header Card */}
-      <div className={styles.headerCard}>
-        <div className={styles.headerMain}>
+      {/* Hero Header Card (Phase 2) */}
+      <div className={styles.phero}>
+        <div className={styles.ptop}>
           {instructor.headshotUrl ? (
             <Image
               src={instructor.headshotUrl}
               alt=""
-              width={80}
-              height={80}
-              className={styles.avatar}
+              width={84}
+              height={84}
+              className={styles.bigavImg}
             />
           ) : (
             <div
-              className={styles.avatarPlaceholder}
+              className={styles.bigav}
               style={{ background: getAvatarColor(instructor.full_name) }}
             >
               {getInitials(instructor.full_name)}
             </div>
           )}
-          <div className={styles.headerInfo}>
-            <div className={styles.nameRow}>
-              <h1 className={styles.name}>{instructor.full_name}</h1>
-              <span className={`${styles.statusBadge} ${styles[instructor.status === "not_invited" ? "invited" : instructor.status]}`}>
+          <div className={styles.pid}>
+            <div className={styles.hn}>
+              <h1>{instructor.full_name}</h1>
+              <span className={`${styles.actPill} ${instructor.status === "archived" ? styles.archived : instructor.status === "invited" || instructor.status === "not_invited" ? styles.invited : ""}`}>
                 {statusText}
               </span>
-              {instructor.role === "admin" && (
-                <span className={styles.adminBadge}>Admin</span>
-              )}
             </div>
-            <div className={styles.joinedText}>
-              Joined {formatDate(instructor.created_at)}
+            <p className={styles.joinedP}>Joined {formatDate(instructor.created_at)}</p>
+            <div className={styles.cts}>
+              <span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="5" width="18" height="14" rx="2" />
+                  <path d="M3 7l9 6 9-6" />
+                </svg>
+                {instructor.email || "No email"}
+              </span>
+              <span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+                </svg>
+                {formatPhone(instructor.phone)}
+              </span>
+            </div>
+          </div>
+          <div className={styles.pact}>
+            <button type="button" className={styles.editProfileBtn} onClick={handleStartEdit}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+              </svg>
+              Edit profile
+            </button>
+            <div style={{ position: "relative" }}>
+              <button type="button" className={styles.moreBtn} onClick={() => setShowMoreMenu(!showMoreMenu)}>
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="5" cy="12" r="1.8" />
+                  <circle cx="12" cy="12" r="1.8" />
+                  <circle cx="19" cy="12" r="1.8" />
+                </svg>
+              </button>
+              {showMoreMenu && (
+                <div className={styles.moreMenu}>
+                  {instructor.hasAccount && (
+                    <button type="button" className={styles.moreMenuItem} onClick={() => { setShowMoreMenu(false); handleResetPassword(); }}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0110 0v4" />
+                      </svg>
+                      Send password reset
+                    </button>
+                  )}
+                  <button type="button" className={styles.moreMenuItem} onClick={() => { setShowMoreMenu(false); handleArchive(); }}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      {isArchived ? (
+                        <><path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="10" /></>
+                      ) : (
+                        <><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /></>
+                      )}
+                    </svg>
+                    {isArchived ? "Restore instructor" : "Archive instructor"}
+                  </button>
+                  {canDelete && (
+                    <button type="button" className={`${styles.moreMenuItem} ${styles.danger}`} onClick={() => { setShowMoreMenu(false); handleDelete(); }}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 6h18" /><path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" /><path d="M19 6l-1 14H6L5 6" />
+                      </svg>
+                      Delete instructor
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
-
-        {/* Contact Tiles */}
-        <div className={styles.contactTiles}>
-          <a
-            href={instructor.email ? `mailto:${instructor.email}` : undefined}
-            className={`${styles.contactTile} ${!instructor.email ? styles.contactTileEmpty : ""}`}
-            onClick={(e) => !instructor.email && e.preventDefault()}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="5" width="18" height="14" rx="2" />
-              <path d="M3 7l9 6 9-6" />
-            </svg>
-            <span>{instructor.email || "No email"}</span>
-          </a>
-          <a
-            href={instructor.phone ? `tel:${instructor.phone}` : undefined}
-            className={`${styles.contactTile} ${!instructor.phone ? styles.contactTileEmpty : ""}`}
-            onClick={(e) => !instructor.phone && e.preventDefault()}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.79 19.79 0 012.12 4.18 2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" />
-            </svg>
-            <span>{formatPhone(instructor.phone)}</span>
-          </a>
+        {/* Programs & Pay Row */}
+        <div className={styles.pinfo2}>
+          <span className={styles.lbl}>Programs &amp; pay</span>
+          <div className={styles.pp2}>
+            {PROGRAMS.filter(p => instructor.sessionsByProgram?.[p.key] > 0).map(p => (
+              <span key={p.key} className={styles.prg}>
+                <i className={`${styles.prgDot} ${styles[p.key]}`} />
+                {p.name}
+                {payRate != null ? (
+                  <><b>${Number(payRate).toFixed(0)}</b><em>/ class</em></>
+                ) : (
+                  <b className={styles.miss}>Not set</b>
+                )}
+              </span>
+            ))}
+            {payRate && (
+              <span className={`${styles.prg} ${styles.training}`}>
+                Training <b>${Number(payRate * 0.5).toFixed(0)}</b><em>/ hr</em>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className={styles.tabRow}>
+      {/* Tabs (Phase 2) */}
+      <div className={styles.tabRowNew}>
         <button
           type="button"
-          className={`${styles.tab} ${currentTab === "details" ? styles.tabActive : ""}`}
-          onClick={() => handleTabChange("details")}
-        >
-          Details
-        </button>
-        <button
-          type="button"
-          className={`${styles.tab} ${currentTab === "schedule" ? styles.tabActive : ""}`}
+          className={`${styles.tabNew} ${currentTab === "schedule" || currentTab === "details" ? styles.on : ""}`}
           onClick={() => handleTabChange("schedule")}
         >
           Schedule
         </button>
         <button
           type="button"
-          className={`${styles.tab} ${currentTab === "attendance" ? styles.tabActive : ""}`}
-          onClick={() => handleTabChange("attendance")}
-        >
-          Attendance &amp; time off
-        </button>
-        <button
-          type="button"
-          className={`${styles.tab} ${currentTab === "notes" ? styles.tabActive : ""}`}
+          className={`${styles.tabNew} ${currentTab === "notes" ? styles.on : ""}`}
           onClick={() => handleTabChange("notes")}
         >
           Notes &amp; history
@@ -467,24 +485,18 @@ export default function InstructorDetail({ instructor, districts = [], notesData
         {sessionReviews.length > 0 && (
           <button
             type="button"
-            className={`${styles.tab} ${currentTab === "reviews" ? styles.tabActive : ""}`}
+            className={`${styles.tabNew} ${currentTab === "reviews" ? styles.on : ""}`}
             onClick={() => handleTabChange("reviews")}
           >
             Reviews ({sessionReviews.length})
           </button>
         )}
-        <a
-          href="#availability"
-          className={styles.availabilityJumpLink}
-        >
-          Availability
-        </a>
-        <div className={styles.lockPill}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="12" height="12">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0110 0v4" />
+        <div className={styles.tabLock}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
-          Admins only. {instructor.full_name.split(" ")[0]} never sees this tab.
+          Admins only. {instructor.full_name.split(" ")[0]} never sees this page.
         </div>
       </div>
 
@@ -1311,20 +1323,14 @@ export default function InstructorDetail({ instructor, districts = [], notesData
         </div>
       )}
 
-      {/* Schedule Tab */}
-      {currentTab === "schedule" && (
+      {/* Schedule Tab (shows for both "schedule" and legacy "details" URLs) */}
+      {(currentTab === "schedule" || currentTab === "details" || currentTab === "attendance") && (
         <ScheduleTab
           scheduleData={scheduleData}
           instructorName={instructor.full_name}
-        />
-      )}
-
-      {/* Attendance & Time Off Tab */}
-      {currentTab === "attendance" && attendanceData && (
-        <AttendanceTab
-          instructor={instructor}
+          availability={availability}
+          availabilityHistory={availabilityHistory}
           attendanceData={attendanceData}
-          onRefresh={handleRefreshNotes}
         />
       )}
 

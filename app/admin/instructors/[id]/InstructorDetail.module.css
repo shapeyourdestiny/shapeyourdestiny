@@ -2530,6 +2530,351 @@
   font-weight: 700;
 }
 
+/* =========================================================
+   PHASE 2: New Header Card (phero) - Matching mockup exactly
+   ========================================================= */
+
+.phero {
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(20, 44, 107, 0.08);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.ptop {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  padding: 24px 28px;
+}
+
+.bigav {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  color: #fff;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 28px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.bigavImg {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.pid {
+  flex: 1;
+  min-width: 0;
+}
+
+.hn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hn h1 {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 26px;
+  font-weight: 800;
+  color: #1F3168;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.actPill {
+  background: #E8F5EC;
+  color: #3E9A5B;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.actPill.invited {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.actPill.archived {
+  background: #F1F4F9;
+  color: #6B7A90;
+}
+
+.leadPill {
+  background: #FBEAF0;
+  color: #A23E60;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.joinedP {
+  font-size: 13px;
+  color: #4A5170;
+  margin: 2px 0 12px;
+}
+
+.cts {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cts span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: #EAF1FC;
+  border-radius: 12px;
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18213F;
+}
+
+.cts svg {
+  width: 16px;
+  height: 16px;
+  color: #1F3168;
+}
+
+.pact {
+  display: flex;
+  gap: 8px;
+  align-self: flex-start;
+}
+
+.editProfileBtn {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  background: #1F3168;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 9px 16px;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.editProfileBtn:hover {
+  background: #162650;
+}
+
+.editProfileBtn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.moreBtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #EAF1FC;
+  border: none;
+  display: grid;
+  place-items: center;
+  color: #4A5170;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.moreBtn:hover {
+  background: #DCE8FB;
+}
+
+.moreBtn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Programs & Pay Row */
+.pinfo2 {
+  border-top: 1px solid #E9EEF8;
+  background: #FAFCFF;
+  padding: 14px 28px 16px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.pinfo2 .lbl {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4A5170;
+  flex-shrink: 0;
+}
+
+.pp2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.prg {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  background: #fff;
+  border: 1px solid #E3EAF7;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #18213F;
+}
+
+.prg b {
+  color: #1F3168;
+  font-weight: 900;
+}
+
+.prg b.miss {
+  color: #B0574A;
+}
+
+.prg em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: #4A5170;
+  font-weight: 700;
+}
+
+.prgDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  align-self: center;
+  flex-shrink: 0;
+}
+
+.prgDot.wellness {
+  background: #1F3168;
+}
+
+.prgDot.softball {
+  background: #C9567A;
+}
+
+.prgDot.soccer {
+  background: #2F8C9E;
+}
+
+.prg.training {
+  background: #EAF1FC;
+  border-color: transparent;
+}
+
+/* Updated Tabs */
+.tabRowNew {
+  display: flex;
+  gap: 34px;
+  align-items: center;
+  margin: 22px 4px 16px;
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 14.5px;
+  color: #4A5170;
+}
+
+.tabNew {
+  background: none;
+  border: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 0 6px;
+  transition: color 0.15s ease;
+}
+
+.tabNew:hover {
+  color: #1F3168;
+}
+
+.tabNew.on {
+  color: #1F3168;
+  box-shadow: 0 3px 0 #2F8C9E;
+}
+
+.tabLock {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.tabLock svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* More Menu Dropdown */
+.moreMenu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 8px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(20, 44, 107, 0.15);
+  padding: 8px 0;
+  min-width: 200px;
+  z-index: 100;
+}
+
+.moreMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18213F;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease;
+}
+
+.moreMenuItem:hover {
+  background: #F8FAFD;
+}
+
+.moreMenuItem svg {
+  width: 16px;
+  height: 16px;
+  color: #6B7A90;
+}
+
+.moreMenuItem.danger {
+  color: #C2462E;
+}
+
+.moreMenuItem.danger svg {
+  color: #C2462E;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .detailsGrid {

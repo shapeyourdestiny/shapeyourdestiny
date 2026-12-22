@@ -121,7 +121,7 @@ function getProgramLabel(program) {
   return "Wellness";
 }
 
-export default function ScheduleTab({ scheduleData, instructorName }) {
+export default function ScheduleTab({ scheduleData, instructorName, availability, availabilityHistory, attendanceData }) {
   const router = useRouter();
   const [showFullTerm, setShowFullTerm] = useState(false);
   const [showOlderTerms, setShowOlderTerms] = useState(false);
