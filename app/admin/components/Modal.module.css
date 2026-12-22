@@ -1,46 +1,231 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(20, 44, 107, 0.4);
+  background: rgba(20, 35, 90, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  padding: 20px;
+  padding: 24px;
 }
 
 .modal {
-  background: var(--paper);
-  border-radius: 16px;
-  padding: 28px;
-  max-width: 360px;
-  width: 100%;
+  background: #fff;
+  border-radius: 22px;
+  width: 640px;
+  max-width: 92vw;
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
   box-shadow: 0 20px 50px rgba(20, 44, 107, 0.25);
+  position: relative;
 }
 
-/* Mobile: Modal becomes a bottom sheet */
-@media (max-width: 767px) {
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #E8ECF4;
+  flex-shrink: 0;
+}
+
+.title {
+  font-family: var(--font-baloo), "Baloo 2", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--navy, #1F3168);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.closeBtn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: #F1F4F9;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #6B7A90;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+
+.closeBtn:hover {
+  background: #E8ECF4;
+  color: #1F3168;
+}
+
+.closeBtn svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Body */
+.body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+/* Footer */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 16px 24px;
+  background: #FAFCFF;
+  border-top: 1px solid #E8ECF4;
+  border-radius: 0 0 22px 22px;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.cancelBtn {
+  padding: 10px 20px;
+  border: none;
+  background: transparent;
+  color: #6B7A90;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s, color 0.15s;
+}
+
+.cancelBtn:hover:not(:disabled) {
+  background: #E8ECF4;
+  color: #1F3168;
+}
+
+.cancelBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.saveBtn {
+  padding: 10px 24px;
+  border: none;
+  background: var(--navy, #1F3168);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.saveBtn:hover:not(:disabled) {
+  background: #162650;
+}
+
+.saveBtn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.saveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Discard confirmation overlay */
+.discardOverlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 22px;
+  z-index: 10;
+}
+
+.discardBox {
+  text-align: center;
+  padding: 24px 32px;
+}
+
+.discardBox p {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1F3168;
+  margin: 0 0 20px;
+}
+
+.discardActions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.discardKeep {
+  padding: 10px 20px;
+  border: 1.5px solid #E8ECF4;
+  background: #fff;
+  color: #1F3168;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.discardKeep:hover {
+  background: #F8FAFD;
+  border-color: #D0D8E8;
+}
+
+.discardConfirm {
+  padding: 10px 20px;
+  border: none;
+  background: #E74C3C;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.discardConfirm:hover {
+  background: #C0392B;
+}
+
+/* Mobile: Modal fills width with 12px side margins */
+@media (max-width: 680px) {
   .overlay {
-    align-items: flex-end;
-    padding: 0;
-    padding-top: env(safe-area-inset-top);
+    padding: 12px;
   }
 
   .modal {
-    max-width: 100%;
-    max-height: calc(100vh - env(safe-area-inset-top));
-    border-radius: 20px 20px 0 0;
-    padding: 20px;
-    padding-bottom: calc(20px + env(safe-area-inset-bottom));
-    animation: slideUp 0.25s ease-out;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);
   }
 
-  @keyframes slideUp {
-    from {
-      transform: translateY(100%);
-    }
-    to {
-      transform: translateY(0);
-    }
+  .header {
+    padding: 16px 18px 14px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .body {
+    padding: 16px 18px;
+  }
+
+  .footer {
+    padding: 14px 18px;
   }
 }

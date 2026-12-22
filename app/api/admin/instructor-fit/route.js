@@ -33,16 +33,14 @@ export async function POST(request) {
 
     // Build class object for checking
     let classRow;
-    let schoolId = body.schoolId;
-    let districtId = null;
 
     if (body.classId) {
       // Fetch existing class
       const { data: cls, error: classError } = await supabase
         .from("classes")
         .select(`
-          id, days, time, end_time, day_times, start_date, end_date, school_id,
-          schools:school_id ( id, name, district_id )
+          id, days, time, end_time, day_times, start_date, end_date, school_id, program,
+          schools:school_id ( id, name )
         `)
         .eq("id", body.classId)
         .single();
@@ -52,8 +50,6 @@ export async function POST(request) {
       }
 
       classRow = cls;
-      schoolId = cls.school_id;
-      districtId = cls.schools?.district_id;
     } else {
       // Build from request body
       classRow = {
@@ -63,17 +59,8 @@ export async function POST(request) {
         day_times: body.dayTimes,
         start_date: body.startDate,
         end_date: body.endDate,
+        program: body.program,
       };
-    }
-
-    // Get district for school if not already set
-    if (schoolId && !districtId) {
-      const { data: school } = await supabase
-        .from("schools")
-        .select("district_id")
-        .eq("id", schoolId)
-        .single();
-      districtId = school?.district_id;
     }
 
     // Fetch all instructors
@@ -95,19 +82,6 @@ export async function POST(request) {
     const availabilityByProfile = {};
     for (const record of availabilityRecords || []) {
       availabilityByProfile[record.profile_id] = record;
-    }
-
-    // Fetch instructor-district relationships
-    const { data: instructorDistricts } = await supabase
-      .from("instructor_districts")
-      .select("profile_id, district_id");
-
-    const districtsByProfile = {};
-    for (const id of instructorDistricts || []) {
-      if (!districtsByProfile[id.profile_id]) {
-        districtsByProfile[id.profile_id] = [];
-      }
-      districtsByProfile[id.profile_id].push(id.district_id);
     }
 
     // Fetch all class assignments to calculate workload and check conflicts
@@ -165,10 +139,6 @@ export async function POST(request) {
       // Check if already assigned to this class
       const isAssigned = body.classId && assignments.some(a => a.classId === body.classId);
 
-      // Check if in same district
-      const instructorDistricts = districtsByProfile[instructor.id] || [];
-      const inDistrict = districtId && instructorDistricts.includes(districtId);
-
       // Check if at max load
       const atMax = maxLoad && currentLoad >= maxLoad;
 
@@ -206,9 +176,7 @@ export async function POST(request) {
         pillColor = "amber";
       } else if (fitResult.status === "fits") {
         status = "fits";
-        if (inDistrict) {
-          reason = "In district";
-        } else if (currentLoad > 0) {
+        if (currentLoad > 0) {
           reason = `${currentLoad}${maxLoad ? ` of ${maxLoad}` : ""} this week`;
         } else {
           reason = "Available";
@@ -227,7 +195,6 @@ export async function POST(request) {
         pillColor,
         currentLoad,
         maxLoad,
-        inDistrict,
         isAssigned,
         hasConflict: conflictResult.hasConflict,
         conflicts: conflictResult.conflicts,
@@ -241,11 +208,8 @@ export async function POST(request) {
       }
     }
 
-    // Sort recommended: in-district first, then by load
-    recommended.sort((a, b) => {
-      if (a.inDistrict !== b.inDistrict) return a.inDistrict ? -1 : 1;
-      return a.currentLoad - b.currentLoad;
-    });
+    // Sort recommended by load (lower load first)
+    recommended.sort((a, b) => a.currentLoad - b.currentLoad);
 
     // Sort others: partial first, then by name
     const otherOrder = { partial: 0, outside_hours: 1, at_max: 2, conflict: 3, unknown: 4 };
