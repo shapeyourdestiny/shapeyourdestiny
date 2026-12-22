@@ -267,6 +267,66 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
     router.push(`/admin/programs?class=${session.classId}`);
   };
 
+  // Parse time string to minutes from 6 AM
+  const timeToMinutesFrom6AM = (time) => {
+    if (!time) return null;
+    const match = time.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    if (!match) return null;
+    let hour = parseInt(match[1], 10);
+    const min = parseInt(match[2], 10);
+    const meridiem = (match[3] || "").toLowerCase();
+    if (meridiem === "pm" && hour < 12) hour += 12;
+    if (meridiem === "am" && hour === 12) hour = 0;
+    // Calculate minutes from 6 AM
+    const totalMinutes = hour * 60 + min;
+    return totalMinutes - 6 * 60; // 6 AM = 0
+  };
+
+  // Convert minutes to pixel position (36px per hour = 0.6px per minute)
+  const minutesToPixels = (minutes) => minutes * 0.6;
+
+  // Format time range for availability blocks
+  const formatAvailTimeRange = (start, end) => {
+    if (!start || !end) return "";
+    return `${start} to ${end}`;
+  };
+
+  // Build availability blocks from availability.hours
+  const getAvailabilityBlocks = (day) => {
+    if (!availability?.hours?.[day]) return [];
+    const blocks = availability.hours[day];
+    if (!Array.isArray(blocks)) return [];
+    return blocks.map(block => {
+      const startMin = timeToMinutesFrom6AM(block.start);
+      const endMin = timeToMinutesFrom6AM(block.end);
+      if (startMin == null || endMin == null) return null;
+      return {
+        top: minutesToPixels(startMin),
+        height: minutesToPixels(endMin - startMin),
+        label: formatAvailTimeRange(block.start, block.end),
+      };
+    }).filter(Boolean);
+  };
+
+  // Get classes for a specific day from schedulePeriods
+  const getClassesForDay = (day) => {
+    if (!schedulePeriods || schedulePeriods.length === 0) return [];
+    // Use the first "now" period if available, otherwise first period
+    const activePeriod = schedulePeriods.find(p => p.type === "now") || schedulePeriods[0];
+    if (!activePeriod?.pattern?.[day]) return [];
+    return activePeriod.pattern[day].map(cls => {
+      const startMin = timeToMinutesFrom6AM(cls.startTime);
+      const endMin = timeToMinutesFrom6AM(cls.endTime);
+      if (startMin == null || endMin == null) return null;
+      return {
+        ...cls,
+        top: minutesToPixels(startMin),
+        height: minutesToPixels(endMin - startMin),
+        program: cls.program || "wellness",
+      };
+    }).filter(Boolean);
+  };
+
   return (
     <div>
       {/* Conflict Alert */}
@@ -289,6 +349,89 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
           </button>
         </div>
       )}
+
+      {/* Week Card - Availability with class overlays */}
+      <div className={styles.weekCard}>
+        <div className={styles.weekCardHeader}>
+          <h3>Week</h3>
+          <span className={styles.weekCardSub}>Classes on top of when {firstName} can teach</span>
+        </div>
+        <div className={styles.weekLegendRow}>
+          <div className={styles.weekLegend}>
+            <span><i className={styles.availLeg} />Can teach</span>
+            <span><i className={styles.classLeg} />Class</span>
+          </div>
+          <button type="button" className={styles.weekLink}>Edit availability</button>
+          {availabilityHistory && availabilityHistory.length > 0 && (
+            <button type="button" className={styles.weekLink}>Change history ({availabilityHistory.length})</button>
+          )}
+        </div>
+        <div className={styles.weekGrid}>
+          <div className={styles.weekHours}>
+            <span style={{ top: "0px" }}>6 AM</span>
+            <span style={{ top: "72px" }}>8 AM</span>
+            <span style={{ top: "144px" }}>10 AM</span>
+            <span style={{ top: "216px" }}>12 PM</span>
+            <span style={{ top: "288px" }}>2 PM</span>
+            <span style={{ top: "360px" }}>4 PM</span>
+            <span style={{ top: "432px" }}>6 PM</span>
+          </div>
+          {WEEKDAYS.map(day => {
+            const availBlocks = getAvailabilityBlocks(day);
+            const classes = getClassesForDay(day);
+            const hasAvail = availBlocks.length > 0;
+
+            return (
+              <div key={day} className={styles.weekCol}>
+                <div className={styles.weekColHeader}>
+                  <b>{day}</b>
+                  {!hasAvail && <span className={styles.na}>N/A</span>}
+                </div>
+                <div className={styles.weekBody}>
+                  {/* Availability blocks */}
+                  {availBlocks.map((block, idx) => (
+                    <div
+                      key={`avail-${idx}`}
+                      className={styles.availBlock}
+                      style={{ top: `${block.top}px`, height: `${block.height}px` }}
+                    >
+                      <span>{block.label}</span>
+                    </div>
+                  ))}
+                  {/* Class overlays */}
+                  {classes.map((cls, idx) => {
+                    const programClass = getProgramClass(cls.program);
+                    return (
+                      <div
+                        key={`cls-${idx}`}
+                        className={`${styles.classBlock} ${styles[programClass || "wellness"]}`}
+                        style={{ top: `${cls.top}px`, height: `${cls.height}px` }}
+                      >
+                        <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
+                        <span>{cls.schoolName} · {getProgramLabel(cls.program)}</span>
+                        {cls.coInstructors && cls.coInstructors.length > 0 && (
+                          <span className={styles.classBlockInis}>
+                            {cls.coInstructors.slice(0, 3).map((co, i) => (
+                              <i key={i}>{getInitial(co.name)}{getInitial((co.name || "").split(" ").pop())}</i>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className={styles.weekFooter}>
+          <span>
+            Availability last updated by {firstName} on {availability?.updated_at
+              ? new Date(availability.updated_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+              : "unknown"}
+          </span>
+        </div>
+      </div>
 
       {/* Weekly Pattern Card */}
       <div className={styles.scheduleCard}>
@@ -632,6 +775,61 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
           </button>
         )}
       </div>
+
+      {/* Attendance Card */}
+      {attendanceData && (
+        <div className={styles.attendanceCard}>
+          <div className={styles.attendanceHeader}>
+            <h3>Attendance</h3>
+            <span className={styles.attendanceSub}>This school year</span>
+            <div className={styles.attendanceNums}>
+              <span><b>{attendanceData.stats?.totalDaysOut || 0}</b> days out</span>
+              <span className={styles.ok}><b>{attendanceData.stats?.classesWithoutSub || 0}</b> left without a sub</span>
+            </div>
+            <button type="button" className={styles.markOutBtn}>Mark a day out</button>
+          </div>
+          {attendanceData.daysOut && attendanceData.daysOut.length > 0 && (
+            <div className={styles.sessionRows}>
+              {attendanceData.daysOut.slice(0, 3).map((day, idx) => {
+                const dateObj = new Date(day.date + "T00:00:00");
+                const dayNum = dateObj.getDate();
+                const dayName = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][dateObj.getDay()];
+                const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+                const monthName = months[dateObj.getMonth()];
+                const noticeDays = day.noticeDays ?? null;
+
+                return (
+                  <div key={idx} className={styles.attendanceRow}>
+                    <div className={styles.sessionDate}>
+                      <span>{dayName}</span>
+                      <b>{dayNum}</b>
+                    </div>
+                    <span className={styles.attendanceMonth}>{monthName} {dateObj.getFullYear()}</span>
+                    <div className={styles.attendanceDetails}>
+                      <b>{day.schoolName || "School"}</b>
+                      <span>{day.time || ""} · {day.program || "Class"}</span>
+                    </div>
+                    <span className={styles.attendanceReason}>{day.reason || "Personal"}</span>
+                    <span className={`${styles.attendanceNotice} ${noticeDays === 0 ? styles.warn : ""}`}>
+                      {noticeDays === 0 ? "Same day" : noticeDays != null ? `${noticeDays} days notice` : ""}
+                    </span>
+                    <span className={styles.attendanceSub2}>
+                      {day.coveredBy ? `${day.coveredBy} covered` : ""}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <button
+            type="button"
+            className={styles.showMoreBtn}
+            onClick={() => router.push(`/admin/attendance`)}
+          >
+            See all attendance (month by month, reasons)
+          </button>
+        </div>
+      )}
 
       {/* Class History Card */}
       {classHistory && classHistory.terms && classHistory.terms.length > 0 && (

@@ -2827,6 +2827,412 @@
   height: 14px;
 }
 
+/* =========================================================
+   WEEK CARD - Availability grid with class overlays
+   ========================================================= */
+
+.weekCard {
+  background: #fff;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(20, 44, 107, 0.08);
+  margin-bottom: 14px;
+}
+
+.weekCardHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.weekCardHeader h3 {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #1F3168;
+  margin: 0;
+}
+
+.weekCardSub {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.weekLegendRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: -2px 0 6px;
+}
+
+.weekLegend {
+  display: flex;
+  gap: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.weekLegend span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.weekLegend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  display: block;
+}
+
+.weekLegend .availLeg {
+  background: #DDF3E1;
+  border: 1.5px solid #8BCB9B;
+}
+
+.weekLegend .classLeg {
+  background: #1F3168;
+}
+
+.weekLink {
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1F3168;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.weekLink:hover {
+  text-decoration: underline;
+}
+
+.weekGrid {
+  display: grid;
+  grid-template-columns: 52px repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.weekHours {
+  position: relative;
+  margin-top: 46px;
+  height: 432px;
+}
+
+.weekHours span {
+  position: absolute;
+  right: 4px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #9AA3BF;
+  white-space: nowrap;
+}
+
+.weekCol {
+  display: flex;
+  flex-direction: column;
+}
+
+.weekColHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 2px solid #DCE8FB;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  height: 30px;
+}
+
+.weekColHeader b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  color: #1F3168;
+}
+
+.weekColHeader span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.weekColHeader .na {
+  font-size: 11px;
+  font-weight: 700;
+  color: #9AA3BF;
+}
+
+.weekBody {
+  position: relative;
+  height: 432px;
+  background: repeating-linear-gradient(to bottom, #E9EEF7 0 1px, transparent 1px 72px);
+  border-radius: 10px;
+  background-color: #FBFCFE;
+}
+
+.availBlock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #DDF3E1;
+  border: 1.5px solid #8BCB9B;
+  border-radius: 9px;
+  padding: 2px 7px 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.availBlock span {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2F7A45;
+}
+
+.classBlock {
+  position: absolute;
+  left: 10px;
+  right: 4px;
+  border-radius: 9px;
+  padding: 5px 8px;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 10px rgba(20, 44, 107, 0.18);
+}
+
+.classBlock.softball {
+  background: #C9567A;
+}
+
+.classBlock.soccer {
+  background: #1F3168;
+}
+
+.classBlock.wellness {
+  background: #fff;
+  color: #1F3168;
+  border: 1.5px solid #1F3168;
+}
+
+.classBlock b {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.classBlock span {
+  font-size: 10.5px;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.classBlock.wellness span {
+  opacity: 1;
+  color: #4A5170;
+}
+
+.classBlockInis {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.classBlockInis i {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 1px 5px;
+}
+
+.classBlock.wellness .classBlockInis i {
+  background: #EAF1FC;
+}
+
+.classBlock.warnBorder {
+  border: 2px solid #F29A4A;
+  box-shadow: 0 0 0 3px rgba(242, 154, 74, 0.18);
+}
+
+.classBlockOut {
+  margin-top: auto;
+  align-self: flex-start;
+  font-size: 10px;
+  font-weight: 800;
+  background: #FFF1E3;
+  color: #B5651D;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.weekFooter {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.weekFooter .lnk {
+  color: #1F3168;
+  font-weight: 800;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.weekFooter .lnk:hover {
+  text-decoration: underline;
+}
+
+/* =========================================================
+   ATTENDANCE CARD
+   ========================================================= */
+
+.attendanceCard {
+  background: #fff;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(20, 44, 107, 0.08);
+  margin-bottom: 14px;
+}
+
+.attendanceHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.attendanceHeader h3 {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #1F3168;
+  margin: 0;
+}
+
+.attendanceSub {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.attendanceNums {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.attendanceNums span {
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.attendanceNums b {
+  color: #1F3168;
+  font-weight: 900;
+}
+
+.attendanceNums .ok b {
+  color: #3E9A5B;
+}
+
+.markOutBtn {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  background: #1F3168;
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+  margin-left: 12px;
+  transition: background 0.15s ease;
+}
+
+.markOutBtn:hover {
+  background: #162650;
+}
+
+.attendanceRow {
+  display: grid;
+  grid-template-columns: 52px 70px 260px 90px 120px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.attendanceRow + .attendanceRow {
+  border-top: 1px solid #E9EEF8;
+}
+
+.attendanceMonth {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.attendanceDetails {
+  display: flex;
+  flex-direction: column;
+}
+
+.attendanceDetails b {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 14.5px;
+  line-height: 1.15;
+}
+
+.attendanceDetails span {
+  font-size: 11.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.attendanceReason {
+  font-size: 12px;
+  font-weight: 800;
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 3px 10px;
+  justify-self: start;
+}
+
+.attendanceNotice {
+  font-size: 12px;
+  font-weight: 800;
+  color: #3E9A5B;
+}
+
+.attendanceNotice.warn {
+  color: #E08A3A;
+}
+
+.attendanceSub2 {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+  justify-self: end;
+}
+
 /* More Menu Dropdown */
 .moreMenu {
   position: absolute;
