@@ -2152,6 +2152,194 @@
   background: #DCE8FB;
 }
 
+/* =========================================================
+   CLASS HISTORY - Matching mockup exactly
+   ========================================================= */
+
+.historyHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.historyTitleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.historyTitleRow h3 {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #1F3168;
+  margin: 0;
+}
+
+.historySummary {
+  display: flex;
+  gap: 8px;
+}
+
+.historyPill {
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.historyPill b {
+  color: #1F3168;
+  font-weight: 900;
+}
+
+.historyTerm {
+  margin-top: 6px;
+}
+
+.historyTerm + .historyTerm {
+  margin-top: 14px;
+}
+
+.historyTermHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 4px 6px;
+}
+
+.historyTermHeader b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 14.5px;
+}
+
+.historyTermHeader span {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 700;
+}
+
+.historyRows {
+  border: 1px solid #E3EAF7;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.historyRow {
+  display: grid;
+  grid-template-columns: 200px 130px 130px 170px 1fr 18px;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 14px;
+}
+
+.historyRow + .historyRow {
+  border-top: 1px solid #E9EEF8;
+}
+
+.historySchool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.historySchool b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.historyDays {
+  display: flex;
+  flex-direction: column;
+}
+
+.historyDays b {
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.historyDays span {
+  font-size: 11.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.historyDateRange {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4A5170;
+}
+
+.historyProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.historyProgressText {
+  font-size: 12px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.historyProgressText b {
+  color: #18213F;
+  font-weight: 800;
+}
+
+.historyProgressBar {
+  height: 6px;
+  background: #EAF1FC;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.historyProgressBar i {
+  display: block;
+  height: 100%;
+  background: #2F8C9E;
+  border-radius: 3px;
+}
+
+.historyOutNote {
+  font-size: 11px;
+  font-weight: 800;
+  color: #E08A3A;
+}
+
+.historyCovers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.historyCovers b {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4A5170;
+  margin-right: 4px;
+}
+
+.historyCoverPill {
+  background: #FFF1E3;
+  color: #8A5418;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-weight: 700;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .detailsGrid {

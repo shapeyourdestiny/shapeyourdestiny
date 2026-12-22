@@ -153,10 +153,11 @@ export async function GET(request, context) {
   }
 
   // Build date range: 30 days ago to 120 days ahead
-  const today = new Date();
-  const startDate = new Date(today);
+  const todayDate = new Date();
+  const todayStr = formatDate(todayDate);
+  const startDate = new Date(todayDate);
   startDate.setDate(startDate.getDate() - 30);
-  const endDate = new Date(today);
+  const endDate = new Date(todayDate);
   endDate.setDate(endDate.getDate() + 120);
 
   const rangeStart = formatDate(startDate);
@@ -273,6 +274,21 @@ export async function GET(request, context) {
       getHolidaysForSchool(supabase, district?.id, school.id, cls.start_date, rangeEnd),
       getProgramOffDays(supabase, cls.program || "wellness", cls.start_date, rangeEnd),
     ]);
+
+    // Skip ended classes (last session before today)
+    if (cls.target_sessions && cls.start_date) {
+      const sessionsForEndCheck = computeClassOccurrences({
+        startDate: cls.start_date,
+        days: cls.days,
+        targetSessions: cls.target_sessions,
+        holidays,
+        programOffDays,
+        classTime: cls.time,
+      });
+      if (sessionsForEndCheck.endDate && sessionsForEndCheck.endDate < todayStr) {
+        continue;
+      }
+    }
 
     // Compute sessions for this class
     const sessionsResult = computeClassOccurrences({

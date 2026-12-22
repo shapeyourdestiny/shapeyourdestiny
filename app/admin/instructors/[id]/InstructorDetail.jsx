@@ -1316,6 +1316,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
         <ScheduleTab
           scheduleData={scheduleData}
           calendarSyncStatus={calendarSyncStatus}
+          instructorName={instructor.full_name}
         />
       )}
 

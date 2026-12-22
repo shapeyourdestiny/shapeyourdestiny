@@ -5,6 +5,17 @@ import { useRouter } from "next/navigation";
 import styles from "./InstructorDetail.module.css";
 import { isSportsProgram } from "@/lib/programs";
 
+/**
+ * Get a short name from a full name (e.g., "Heather Smith" -> "Heather S.")
+ * Uses last word as surname, not second word
+ */
+function getShortName(fullName) {
+  if (!fullName) return "";
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+}
+
 const AVATAR_COLORS = [
   "#3E8FA0",
   "#6FCB55",
@@ -125,9 +136,16 @@ function getProgramLabel(program) {
   return "Wellness";
 }
 
-export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
+export default function ScheduleTab({ scheduleData, calendarSyncStatus, instructorName }) {
   const router = useRouter();
   const [showFullTerm, setShowFullTerm] = useState(false);
+  const [showOlderTerms, setShowOlderTerms] = useState(false);
+
+  // Get first name for personalization
+  const firstName = useMemo(() => {
+    if (!instructorName) return "they";
+    return instructorName.split(" ")[0];
+  }, [instructorName]);
 
   const today = useMemo(() => {
     const d = new Date();
@@ -137,8 +155,17 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
     return `${y}-${m}-${day}`;
   }, []);
 
-  const { stats, weeklyPattern, sessions, conflicts } = scheduleData || {};
+  const { stats, weeklyPattern, sessions, conflicts, classHistory } = scheduleData || {};
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+  // Format date range for class history
+  const formatHistoryDateRange = (startDate, endDate) => {
+    if (!startDate) return "";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const start = new Date(startDate + "T00:00:00");
+    const end = endDate ? new Date(endDate + "T00:00:00") : start;
+    return `${months[start.getMonth()]} ${start.getDate()} to ${months[end.getMonth()]} ${end.getDate()}`;
+  };
 
   // Group sessions by week
   const sessionsByWeek = useMemo(() => {
@@ -293,7 +320,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
         </div>
         <div className={styles.scheduleStat}>
           <b>{formatTermDates(stats.termStart, stats.termEnd)}</b>
-          <span>current term</span>
+          <span>{stats.termLabel || "current term"}</span>
         </div>
         <div className={`${styles.scheduleStat} ${styles.scheduleStatCal}`}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -345,10 +372,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
                         <span className={styles.patternClassName}>{cls.schoolName}</span>
                         {cls.coInstructors && cls.coInstructors.length > 0 && (
                           <span className={styles.patternClassWith}>
-                            with {cls.coInstructors.map(c => {
-                              const parts = (c.name || "").split(" ");
-                              return parts[0] + (parts[1] ? ` ${parts[1].charAt(0)}.` : "");
-                            }).join(", ")}
+                            with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
                           </span>
                         )}
                       </div>
@@ -469,10 +493,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
                               ))}
                             </span>
                             <span className={styles.sessionNames}>
-                              {session.coInstructors.map(c => {
-                                const parts = (c.name || "").split(" ");
-                                return parts[0] + (parts[1] ? ` ${parts[1].charAt(0)}.` : "");
-                              }).join(", ")}
+                              {session.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
                             </span>
                           </>
                         )}
@@ -529,6 +550,133 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
           </button>
         )}
       </div>
+
+      {/* Class History Card */}
+      {classHistory && classHistory.terms && classHistory.terms.length > 0 && (
+        <div className={styles.scheduleCard}>
+          <div className={styles.historyHeader}>
+            <div className={styles.historyTitleRow}>
+              <h3>Class history</h3>
+              <span className={styles.scheduleCardSub}>Classes {firstName} has finished</span>
+            </div>
+            <div className={styles.historySummary}>
+              <span className={styles.historyPill}>
+                <b>{classHistory.totalSessionsTaught}</b> sessions taught
+              </span>
+              <span className={styles.historyPill}>
+                <b>{classHistory.totalHours} hrs</b> incl. covers
+              </span>
+              {classHistory.coversForOthers && classHistory.coversForOthers.length > 0 && (
+                <span className={styles.historyPill}>
+                  <b>{classHistory.coversForOthers.length}</b> covers for others
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Terms (show first term, or all if showOlderTerms) */}
+          {(showOlderTerms ? classHistory.terms : classHistory.terms.slice(0, 1)).map((term, termIdx) => (
+            <div key={termIdx} className={styles.historyTerm}>
+              <div className={styles.historyTermHeader}>
+                <b>{term.name}</b>
+                <span>
+                  {formatHistoryDateRange(term.startDate, term.endDate)} · {term.classes.length} {term.classes.length === 1 ? "class" : "classes"}
+                </span>
+              </div>
+              <div className={styles.historyRows}>
+                {term.classes.map((cls, clsIdx) => {
+                  const programClass = getProgramClass(cls.program);
+                  const progressPercent = cls.totalSessions > 0 ? Math.round((cls.sessionsTaught / cls.totalSessions) * 100) : 100;
+
+                  return (
+                    <div
+                      key={clsIdx}
+                      className={styles.historyRow}
+                      onClick={() => router.push(`/admin/programs?class=${cls.classId}`)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className={styles.historySchool}>
+                        <b>{cls.schoolName}</b>
+                        <span className={`${styles.programPill} ${programClass ? styles[programClass] : ""}`}>
+                          {getProgramLabel(cls.program)}
+                        </span>
+                      </div>
+                      <div className={styles.historyDays}>
+                        <b>{cls.daysDisplay}</b>
+                        <span>{cls.time}</span>
+                      </div>
+                      <div className={styles.historyDateRange}>
+                        {formatHistoryDateRange(cls.startDate, cls.endDate)}
+                      </div>
+                      <div className={styles.historyProgress}>
+                        <div className={styles.historyProgressText}>
+                          <b>{cls.sessionsTaught} of {cls.totalSessions}</b> taught
+                        </div>
+                        <div className={styles.historyProgressBar}>
+                          <i style={{ width: `${progressPercent}%` }} />
+                        </div>
+                        {cls.sessionsOut > 0 && (
+                          <span className={styles.historyOutNote}>
+                            Out {cls.sessionsOut}{cls.coveredBy && ` · ${cls.coveredBy} covered`}
+                          </span>
+                        )}
+                      </div>
+                      <span className={styles.sessionTeam}>
+                        {cls.coInstructors && cls.coInstructors.length > 0 && (
+                          <>
+                            <span className={styles.sessionAvatars}>
+                              {cls.coInstructors.slice(0, 3).map((co, i) => (
+                                <span
+                                  key={i}
+                                  className={styles.sessionAvatar}
+                                  style={{ background: getAvatarColor(co.name) }}
+                                >
+                                  {getInitial(co.name)}
+                                </span>
+                              ))}
+                            </span>
+                            <span className={styles.sessionNames}>
+                              {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      <span className={styles.sessionChevron}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Covers for others (only in first/most recent term) */}
+              {termIdx === 0 && classHistory.coversForOthers && classHistory.coversForOthers.length > 0 && (
+                <div className={styles.historyCovers}>
+                  <b>COVERED FOR OTHERS</b>
+                  {classHistory.coversForOthers.map((cover, coverIdx) => (
+                    <span key={coverIdx} className={styles.historyCoverPill}>
+                      {cover.dateDisplay} · {cover.schoolName} · for {cover.forName}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+
+          {/* Show older terms button */}
+          {!showOlderTerms && classHistory.terms.length > 1 && (
+            <button
+              type="button"
+              className={styles.showMoreBtn}
+              onClick={() => setShowOlderTerms(true)}
+            >
+              Show older terms
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
