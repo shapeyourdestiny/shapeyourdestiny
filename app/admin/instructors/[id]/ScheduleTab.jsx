@@ -27,13 +27,6 @@ const AVATAR_COLORS = [
   "#8BCB6A",
 ];
 
-const CALENDAR_APPS = {
-  apple: "Apple Calendar",
-  google: "Google",
-  outlook: "Outlook",
-  other: "other app",
-};
-
 function getAvatarColor(name) {
   const hash = (name || "").split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
@@ -69,14 +62,6 @@ function formatTimeRange(startTime, endTime) {
     return `${startParts[0]} to ${end}`;
   }
   return `${start} to ${end}`;
-}
-
-function formatTermDates(start, end) {
-  if (!start || !end) return "";
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const startDate = new Date(start + "T00:00:00");
-  const endDate = new Date(end + "T00:00:00");
-  return `${months[startDate.getMonth()]} ${startDate.getDate()} to ${months[endDate.getMonth()]} ${endDate.getDate()}`;
 }
 
 function getWeekLabel(date, today) {
@@ -136,7 +121,7 @@ function getProgramLabel(program) {
   return "Wellness";
 }
 
-export default function ScheduleTab({ scheduleData, calendarSyncStatus, instructorName }) {
+export default function ScheduleTab({ scheduleData, instructorName }) {
   const router = useRouter();
   const [showFullTerm, setShowFullTerm] = useState(false);
   const [showOlderTerms, setShowOlderTerms] = useState(false);
@@ -156,7 +141,7 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
     return `${y}-${m}-${day}`;
   }, []);
 
-  const { stats, weeklyPattern, schedulePeriods, periodBreaks, sessions, conflicts, classHistory } = scheduleData || {};
+  const { weeklyPattern, schedulePeriods, periodBreaks, sessions, conflicts, classHistory } = scheduleData || {};
   const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
   // Format date range for class history
@@ -304,39 +289,6 @@ export default function ScheduleTab({ scheduleData, calendarSyncStatus, instruct
           </button>
         </div>
       )}
-
-      {/* Stats Row */}
-      <div className={styles.scheduleStats}>
-        <div className={styles.scheduleStat}>
-          <b>{stats.classesPerWeek}</b>
-          <span>classes a week</span>
-        </div>
-        <div className={styles.scheduleStat}>
-          <b>{stats.hoursPerWeek} hrs</b>
-          <span>a week</span>
-        </div>
-        <div className={styles.scheduleStat}>
-          <b>{stats.schoolCount}</b>
-          <span>schools</span>
-        </div>
-        <div className={styles.scheduleStat}>
-          <b>{formatTermDates(stats.termStart, stats.termEnd)}</b>
-          <span>{stats.termLabel || "current term"}</span>
-        </div>
-        <div className={`${styles.scheduleStat} ${styles.scheduleStatCal}`}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4M8 2v4M3 10h18" />
-          </svg>
-          <span>
-            Calendar sync{" "}
-            <b>{calendarSyncStatus?.enabled ? "on" : "off"}</b>
-            {calendarSyncStatus?.enabled && calendarSyncStatus?.calendar_app && (
-              <> · {CALENDAR_APPS[calendarSyncStatus.calendar_app] || calendarSyncStatus.calendar_app}</>
-            )}
-          </span>
-        </div>
-      </div>
 
       {/* Weekly Pattern Card */}
       <div className={styles.scheduleCard}>

@@ -202,10 +202,12 @@ export default async function InstructorDetailPage({ params }) {
   } catch (err) {
     console.error("Error fetching schedule data:", err);
     scheduleData = {
-      stats: { classesPerWeek: 0, hoursPerWeek: 0, schoolCount: 0, termStart: null, termEnd: null },
       weeklyPattern: {},
+      schedulePeriods: [],
+      periodBreaks: [],
       sessions: [],
       conflicts: [],
+      classHistory: null,
     };
   }
 
