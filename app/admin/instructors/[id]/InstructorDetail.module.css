@@ -1626,6 +1626,532 @@
   color: var(--ink-soft);
 }
 
+/* =========================================================
+   SCHEDULE TAB - Matching mockup exactly
+   ========================================================= */
+
+/* Conflict Alert Banner */
+.scheduleAlert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #FCEDE9;
+  border: 1px solid #F1C3B8;
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  color: #C2462E;
+}
+
+.scheduleAlert svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.scheduleAlertContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.scheduleAlertContent b {
+  font-size: 14px;
+}
+
+.scheduleAlertContent span {
+  font-size: 12.5px;
+  color: #7A3424;
+  font-weight: 600;
+}
+
+.scheduleAlertBtn {
+  background: #fff;
+  border: 1px solid #F1C3B8;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: 12.5px;
+  color: #C2462E;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.scheduleAlertBtn:hover {
+  background: #FCEDE9;
+}
+
+/* Stats Row */
+.scheduleStats {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.scheduleStat {
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 18px;
+  box-shadow: 0 8px 24px rgba(20, 44, 107, 0.06);
+  display: flex;
+  flex-direction: column;
+}
+
+.scheduleStat b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 20px;
+  color: #1F3168;
+  line-height: 1.1;
+}
+
+.scheduleStat span {
+  font-size: 12px;
+  color: #4A5170;
+  font-weight: 700;
+}
+
+.scheduleStatCal {
+  margin-left: auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: #2F8C9E;
+}
+
+.scheduleStatCal svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.scheduleStatCal span {
+  color: #4A5170;
+}
+
+.scheduleStatCal b {
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px;
+  color: #3E9A5B;
+}
+
+/* Schedule Card */
+.scheduleCard {
+  background: #fff;
+  border-radius: 18px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 24px rgba(20, 44, 107, 0.08);
+  margin-bottom: 14px;
+}
+
+.scheduleCardHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.scheduleCardHeader h3 {
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #1F3168;
+  margin: 0;
+}
+
+.scheduleCardSub {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+.scheduleToggle {
+  margin-left: auto;
+  display: flex;
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.scheduleToggle span {
+  font-size: 12px;
+  font-weight: 800;
+  color: #4A5170;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.scheduleToggle span.active {
+  background: #1F3168;
+  color: #fff;
+}
+
+/* Weekly Pattern Grid */
+.weeklyPattern {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.patternCol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.patternDayHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 2px solid #DCE8FB;
+  padding-bottom: 4px;
+}
+
+.patternCol:not(.patternColOff) .patternDayHeader {
+  border-color: #2F8C9E;
+}
+
+.patternDayHeader b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  color: #1F3168;
+}
+
+.patternDayHeader span {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4A5170;
+}
+
+.patternFree {
+  font-size: 12px;
+  color: #9AA3BF;
+  font-weight: 700;
+  font-style: italic;
+  padding: 8px 2px;
+}
+
+/* Pattern Class Card */
+.patternClass {
+  border-radius: 12px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid;
+}
+
+.patternClass.soccer {
+  background: #EEF2FB;
+  border-color: #CCD7F0;
+}
+
+.patternClass.softball {
+  background: #FBEDF2;
+  border-color: #EFC9D6;
+}
+
+.patternClassProgram {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.patternClass.soccer .patternClassProgram {
+  color: #1F3168;
+}
+
+.patternClass.softball .patternClassProgram {
+  color: #C9567A;
+}
+
+.patternClass b {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.patternClassName {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.patternClassWith {
+  font-size: 11.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+/* Upcoming Weeks */
+.upcomingWeek {
+  margin-top: 6px;
+}
+
+.upcomingWeek + .upcomingWeek {
+  margin-top: 14px;
+}
+
+.weekHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0 4px 6px;
+}
+
+.weekHeader b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 14.5px;
+}
+
+.weekHeader.current b {
+  color: #2F8C9E;
+}
+
+.weekHeader span {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 700;
+}
+
+.weekHeaderPill {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: #4A5170;
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* Session Rows Container */
+.sessionRows {
+  border: 1px solid #E3EAF7;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+/* Session Row */
+.sessionRowNew {
+  display: grid;
+  grid-template-columns: 52px 140px 210px 1fr 190px 18px;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 14px;
+}
+
+.sessionRowNew + .sessionRowNew {
+  border-top: 1px solid #E9EEF8;
+}
+
+/* Date Tile */
+.sessionDate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #EAF1FC;
+  border-radius: 10px;
+  padding: 5px 0;
+}
+
+.sessionDate span {
+  font-size: 10px;
+  font-weight: 900;
+  color: #4A5170;
+}
+
+.sessionDate b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1;
+}
+
+/* Session Time */
+.sessionTime {
+  display: flex;
+  flex-direction: column;
+}
+
+.sessionTime b {
+  font-size: 13.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sessionTime span {
+  font-size: 11.5px;
+  color: #4A5170;
+  font-weight: 600;
+}
+
+/* Session School */
+.sessionSchool {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.sessionSchool b {
+  font-family: 'Baloo 2', sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* Program Pill */
+.programPill {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.programPill.soccer {
+  background: #E3E8F5;
+  color: #1F3168;
+}
+
+.programPill.softball {
+  background: #FBEAF0;
+  color: #A23E60;
+}
+
+/* Team/Co-instructors */
+.sessionTeam {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sessionAvatars {
+  display: flex;
+  gap: 3px;
+}
+
+.sessionAvatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.sessionNames {
+  font-size: 12.5px;
+  color: #4A5170;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Session Tags */
+.sessionTags {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sessionTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.sessionTag.backToBack {
+  background: #EAF1FC;
+  color: #4A5170;
+}
+
+.sessionTag.out {
+  background: #FFF1E3;
+  color: #E08A3A;
+}
+
+.sessionTag.covering {
+  background: #FFF1E3;
+  color: #E08A3A;
+}
+
+.sessionTag svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Chevron */
+.sessionChevron {
+  color: #B8C0D6;
+}
+
+.sessionChevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Out Row */
+.sessionRowNew.outRow .sessionTime b,
+.sessionRowNew.outRow .sessionSchool b {
+  color: #8A92AE;
+  text-decoration: line-through;
+  text-decoration-color: #C9CEDD;
+}
+
+/* Off Day Row */
+.sessionRowNew.offRow {
+  grid-template-columns: 52px 1fr;
+  background: #FFF9F0;
+}
+
+.offDayText {
+  font-size: 13px;
+  color: #18213F;
+}
+
+.offDayText b {
+  color: #E08A3A;
+}
+
+/* Show More Button */
+.showMoreBtn {
+  margin-top: 12px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 13px;
+  color: #1F3168;
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 9px;
+  border: none;
+  width: 100%;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.showMoreBtn:hover {
+  background: #DCE8FB;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .detailsGrid {

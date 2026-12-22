@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInstructorDetail } from "@/lib/instructors/queries";
+import { getInstructorScheduleForAdmin } from "@/lib/schedule/instructor-queries";
 import { getInstructorFile } from "@/lib/instructor-notes/queries";
 import { getAttendance } from "@/lib/instructors/attendance";
 import { getClassNotesForInstructor } from "@/lib/instructor/class-notes";
@@ -194,6 +195,20 @@ export default async function InstructorDetailPage({ params }) {
     console.error("Error fetching current classes:", err);
   }
 
+  // Fetch schedule data for Schedule tab
+  let scheduleData = null;
+  try {
+    scheduleData = await getInstructorScheduleForAdmin(id);
+  } catch (err) {
+    console.error("Error fetching schedule data:", err);
+    scheduleData = {
+      stats: { classesPerWeek: 0, hoursPerWeek: 0, schoolCount: 0, termStart: null, termEnd: null },
+      weeklyPattern: {},
+      sessions: [],
+      conflicts: [],
+    };
+  }
+
   // Fetch invite details if person doesn't have an account
   let inviteDetails = null;
   if (!instructor.hasAccount) {
@@ -236,6 +251,7 @@ export default async function InstructorDetailPage({ params }) {
         availabilityHistory={availabilityHistory}
         currentClasses={currentClasses}
         inviteDetails={inviteDetails}
+        scheduleData={scheduleData}
       />
     </Suspense>
   );

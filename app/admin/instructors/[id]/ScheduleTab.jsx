@@ -1,0 +1,534 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import styles from "./InstructorDetail.module.css";
+import { isSportsProgram } from "@/lib/programs";
+
+const AVATAR_COLORS = [
+  "#3E8FA0",
+  "#6FCB55",
+  "#3FC0E8",
+  "#2B4FA3",
+  "#2C6E7D",
+  "#1F3F91",
+  "#7FCFE0",
+  "#8BCB6A",
+];
+
+const CALENDAR_APPS = {
+  apple: "Apple Calendar",
+  google: "Google",
+  outlook: "Outlook",
+  other: "other app",
+};
+
+function getAvatarColor(name) {
+  const hash = (name || "").split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function getInitial(name) {
+  return (name || "?").charAt(0).toUpperCase();
+}
+
+function formatTimeRange(startTime, endTime) {
+  if (!startTime) return "";
+  const formatTime = (t) => {
+    if (!t) return "";
+    // Parse time like "3:00pm" or "12:00 PM"
+    const match = t.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    if (!match) return t;
+    let hour = parseInt(match[1], 10);
+    const min = match[2];
+    const meridiem = (match[3] || "").toUpperCase();
+    if (meridiem === "PM" && hour < 12) hour += 12;
+    if (meridiem === "AM" && hour === 12) hour = 0;
+    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+    const displayMeridiem = hour >= 12 ? "PM" : "AM";
+    return `${displayHour}:${min} ${displayMeridiem}`;
+  };
+  const start = formatTime(startTime);
+  const end = formatTime(endTime);
+  if (!end) return start;
+  // Remove duplicate meridiem
+  const startParts = start.split(" ");
+  const endParts = end.split(" ");
+  if (startParts[1] === endParts[1]) {
+    return `${startParts[0]} to ${end}`;
+  }
+  return `${start} to ${end}`;
+}
+
+function formatTermDates(start, end) {
+  if (!start || !end) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const startDate = new Date(start + "T00:00:00");
+  const endDate = new Date(end + "T00:00:00");
+  return `${months[startDate.getMonth()]} ${startDate.getDate()} to ${months[endDate.getMonth()]} ${endDate.getDate()}`;
+}
+
+function getWeekLabel(date, today) {
+  const d = new Date(date + "T00:00:00");
+  const t = new Date(today + "T00:00:00");
+
+  // Get start of week (Monday)
+  const getMonday = (dt) => {
+    const day = dt.getDay();
+    const diff = dt.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(dt.getFullYear(), dt.getMonth(), diff);
+  };
+
+  const sessionMonday = getMonday(d);
+  const todayMonday = getMonday(t);
+
+  const weekDiff = Math.round((sessionMonday - todayMonday) / (7 * 24 * 60 * 60 * 1000));
+
+  if (weekDiff === 0) return "This week";
+  if (weekDiff === 1) return "Next week";
+
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `Week of ${months[sessionMonday.getMonth()]} ${sessionMonday.getDate()}`;
+}
+
+function getWeekRange(date) {
+  const d = new Date(date + "T00:00:00");
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  const monday = new Date(d.getFullYear(), d.getMonth(), diff);
+  const friday = new Date(monday);
+  friday.setDate(monday.getDate() + 4);
+
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[monday.getMonth()]} ${monday.getDate()} to ${friday.getDate()}`;
+}
+
+function getWeekKey(date) {
+  const d = new Date(date + "T00:00:00");
+  const day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  const monday = new Date(d.getFullYear(), d.getMonth(), diff);
+  return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}`;
+}
+
+function getProgramClass(program) {
+  if (program === "soccer") return "soccer";
+  if (program === "softball") return "softball";
+  if (isSportsProgram(program)) return "soccer"; // Other sports use soccer styling
+  return ""; // wellness has no special styling
+}
+
+function getProgramLabel(program) {
+  if (program === "soccer") return "Soccer";
+  if (program === "softball") return "Softball";
+  if (isSportsProgram(program)) return program.charAt(0).toUpperCase() + program.slice(1);
+  return "Wellness";
+}
+
+export default function ScheduleTab({ scheduleData, calendarSyncStatus }) {
+  const router = useRouter();
+  const [showFullTerm, setShowFullTerm] = useState(false);
+
+  const today = useMemo(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const { stats, weeklyPattern, sessions, conflicts } = scheduleData || {};
+  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+  // Group sessions by week
+  const sessionsByWeek = useMemo(() => {
+    const groups = new Map();
+    for (const session of sessions || []) {
+      const weekKey = getWeekKey(session.date);
+      if (!groups.has(weekKey)) {
+        groups.set(weekKey, []);
+      }
+      groups.get(weekKey).push(session);
+    }
+    return groups;
+  }, [sessions]);
+
+  // Get weeks to display (3 weeks from today, or full term)
+  const weeksToShow = useMemo(() => {
+    const allWeeks = Array.from(sessionsByWeek.keys()).sort();
+    if (showFullTerm) return allWeeks;
+
+    // Find weeks starting from this week
+    const thisWeekKey = getWeekKey(today);
+    const relevantWeeks = allWeeks.filter(w => w >= thisWeekKey);
+    return relevantWeeks.slice(0, 3);
+  }, [sessionsByWeek, showFullTerm, today]);
+
+  const remainingSessionCount = useMemo(() => {
+    if (showFullTerm) return 0;
+    const thisWeekKey = getWeekKey(today);
+    const allWeeks = Array.from(sessionsByWeek.keys()).sort();
+    const relevantWeeks = allWeeks.filter(w => w >= thisWeekKey);
+    const shownWeeks = new Set(relevantWeeks.slice(0, 3));
+    let count = 0;
+    for (const [weekKey, weekSessions] of sessionsByWeek) {
+      if (weekKey >= thisWeekKey && !shownWeeks.has(weekKey)) {
+        count += weekSessions.length;
+      }
+    }
+    return count;
+  }, [sessionsByWeek, showFullTerm, today]);
+
+  if (!scheduleData) {
+    return (
+      <div className={styles.scheduleCard}>
+        <p className={styles.scheduleCardSub}>No schedule data available.</p>
+      </div>
+    );
+  }
+
+  // Calculate back-to-back sessions
+  const getBackToBackInfo = (session, allDaySessions) => {
+    if (session.type !== "session" || session.isOut) return null;
+
+    const others = allDaySessions.filter(
+      s => s.id !== session.id && s.type === "session" && !s.isOut
+    );
+
+    for (const other of others) {
+      const sessionEnd = parseTimeToMinutes(session.endTime);
+      const otherStart = parseTimeToMinutes(other.startTime);
+      const otherEnd = parseTimeToMinutes(other.endTime);
+      const sessionStart = parseTimeToMinutes(session.startTime);
+
+      if (sessionEnd != null && otherStart != null) {
+        const gap = otherStart - sessionEnd;
+        if (gap >= 0 && gap <= 120) {
+          return { gap: Math.round(gap / 60) };
+        }
+      }
+      if (otherEnd != null && sessionStart != null) {
+        const gap = sessionStart - otherEnd;
+        if (gap >= 0 && gap <= 120) {
+          return { gap: Math.round(gap / 60) };
+        }
+      }
+    }
+    return null;
+  };
+
+  function parseTimeToMinutes(time) {
+    if (!time) return null;
+    const match = time.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+    if (!match) return null;
+    let hour = parseInt(match[1], 10);
+    const min = parseInt(match[2], 10);
+    const meridiem = (match[3] || "").toLowerCase();
+    if (meridiem === "pm" && hour < 12) hour += 12;
+    if (meridiem === "am" && hour === 12) hour = 0;
+    return hour * 60 + min;
+  }
+
+  // Calculate week hours and out info
+  const getWeekInfo = (weekSessions) => {
+    let totalHours = 0;
+    const outDays = new Set();
+
+    for (const session of weekSessions) {
+      if (session.type === "session" && !session.isOut) {
+        totalHours += session.hours || 0;
+      }
+      if (session.isOut) {
+        outDays.add(session.weekday);
+      }
+    }
+
+    return {
+      hours: totalHours,
+      outDays: Array.from(outDays),
+    };
+  };
+
+  const handleSessionClick = (session) => {
+    // Open Programs page with class selected
+    router.push(`/admin/programs?class=${session.classId}`);
+  };
+
+  return (
+    <div>
+      {/* Conflict Alert */}
+      {conflicts && conflicts.length > 0 && (
+        <div className={styles.scheduleAlert}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4M12 16h.01" />
+          </svg>
+          <div className={styles.scheduleAlertContent}>
+            <b>Double-booked {conflicts[0].date.split("-").slice(1).join("/")} at {conflicts[0].time}</b>
+            <span>{conflicts[0].schoolA} and {conflicts[0].schoolB} overlap. Fix on the Programs page.</span>
+          </div>
+          <button
+            type="button"
+            className={styles.scheduleAlertBtn}
+            onClick={() => router.push("/admin/programs")}
+          >
+            Open Programs
+          </button>
+        </div>
+      )}
+
+      {/* Stats Row */}
+      <div className={styles.scheduleStats}>
+        <div className={styles.scheduleStat}>
+          <b>{stats.classesPerWeek}</b>
+          <span>classes a week</span>
+        </div>
+        <div className={styles.scheduleStat}>
+          <b>{stats.hoursPerWeek} hrs</b>
+          <span>a week</span>
+        </div>
+        <div className={styles.scheduleStat}>
+          <b>{stats.schoolCount}</b>
+          <span>schools</span>
+        </div>
+        <div className={styles.scheduleStat}>
+          <b>{formatTermDates(stats.termStart, stats.termEnd)}</b>
+          <span>current term</span>
+        </div>
+        <div className={`${styles.scheduleStat} ${styles.scheduleStatCal}`}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          <span>
+            Calendar sync{" "}
+            <b>{calendarSyncStatus?.enabled ? "on" : "off"}</b>
+            {calendarSyncStatus?.enabled && calendarSyncStatus?.calendar_app && (
+              <> · {CALENDAR_APPS[calendarSyncStatus.calendar_app] || calendarSyncStatus.calendar_app}</>
+            )}
+          </span>
+        </div>
+      </div>
+
+      {/* Weekly Pattern Card */}
+      <div className={styles.scheduleCard}>
+        <div className={styles.scheduleCardHeader}>
+          <h3>Weekly pattern</h3>
+          <span className={styles.scheduleCardSub}>What they teach each week this term</span>
+        </div>
+        <div className={styles.weeklyPattern}>
+          {WEEKDAYS.map((day) => {
+            const dayClasses = weeklyPattern[day] || [];
+            const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
+            const isFree = dayClasses.length === 0;
+
+            return (
+              <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
+                <div className={styles.patternDayHeader}>
+                  <b>{day}</b>
+                  <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
+                </div>
+                {isFree ? (
+                  <div className={styles.patternFree}>Free</div>
+                ) : (
+                  dayClasses.map((cls, idx) => {
+                    const programClass = getProgramClass(cls.program);
+                    return (
+                      <div
+                        key={idx}
+                        className={`${styles.patternClass} ${programClass ? styles[programClass] : ""}`}
+                      >
+                        <span className={styles.patternClassProgram}>
+                          {getProgramLabel(cls.program)}
+                        </span>
+                        <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
+                        <span className={styles.patternClassName}>{cls.schoolName}</span>
+                        {cls.coInstructors && cls.coInstructors.length > 0 && (
+                          <span className={styles.patternClassWith}>
+                            with {cls.coInstructors.map(c => {
+                              const parts = (c.name || "").split(" ");
+                              return parts[0] + (parts[1] ? ` ${parts[1].charAt(0)}.` : "");
+                            }).join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Upcoming Sessions Card */}
+      <div className={styles.scheduleCard}>
+        <div className={styles.scheduleCardHeader}>
+          <h3>Upcoming</h3>
+          <span className={styles.scheduleCardSub}>Every session, with subs and days off</span>
+          <div className={styles.scheduleToggle}>
+            <span
+              className={!showFullTerm ? styles.active : ""}
+              onClick={() => setShowFullTerm(false)}
+            >
+              3 weeks
+            </span>
+            <span
+              className={showFullTerm ? styles.active : ""}
+              onClick={() => setShowFullTerm(true)}
+            >
+              This term
+            </span>
+          </div>
+        </div>
+
+        {weeksToShow.map((weekKey) => {
+          const weekSessions = sessionsByWeek.get(weekKey) || [];
+          const weekLabel = getWeekLabel(weekKey, today);
+          const weekRange = getWeekRange(weekKey);
+          const weekInfo = getWeekInfo(weekSessions);
+          const isCurrentWeek = weekLabel === "This week";
+
+          // Group sessions by date for back-to-back detection
+          const sessionsByDate = new Map();
+          for (const s of weekSessions) {
+            if (!sessionsByDate.has(s.date)) {
+              sessionsByDate.set(s.date, []);
+            }
+            sessionsByDate.get(s.date).push(s);
+          }
+
+          return (
+            <div key={weekKey} className={styles.upcomingWeek}>
+              <div className={`${styles.weekHeader} ${isCurrentWeek ? styles.current : ""}`}>
+                <b>{weekLabel}</b>
+                <span>{weekRange}</span>
+                <em className={styles.weekHeaderPill}>
+                  {weekInfo.hours} hrs
+                  {weekInfo.outDays.length > 0 && ` · out ${weekInfo.outDays.join(", ")}`}
+                </em>
+              </div>
+              <div className={styles.sessionRows}>
+                {weekSessions.map((session) => {
+                  const dateObj = new Date(session.date + "T00:00:00");
+                  const dayNum = dateObj.getDate();
+                  const programClass = getProgramClass(session.program);
+                  const dateSessions = sessionsByDate.get(session.date) || [];
+                  const backToBack = getBackToBackInfo(session, dateSessions);
+
+                  if (session.type === "off") {
+                    return (
+                      <div
+                        key={session.id}
+                        className={`${styles.sessionRowNew} ${styles.offRow}`}
+                      >
+                        <div className={styles.sessionDate}>
+                          <span>{session.weekday}</span>
+                          <b>{dayNum}</b>
+                        </div>
+                        <div className={styles.offDayText}>
+                          <b>No class</b> · {session.schoolName} · {session.offReason || "Day off"}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={session.id}
+                      className={`${styles.sessionRowNew} ${session.isOut ? styles.outRow : ""}`}
+                      onClick={() => handleSessionClick(session)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <div className={styles.sessionDate}>
+                        <span>{session.weekday}</span>
+                        <b>{dayNum}</b>
+                      </div>
+                      <div className={styles.sessionTime}>
+                        <b>{formatTimeRange(session.startTime, session.endTime)}</b>
+                        <span>{session.hours} hrs</span>
+                      </div>
+                      <div className={styles.sessionSchool}>
+                        <b>{session.schoolName}</b>
+                        <span className={`${styles.programPill} ${programClass ? styles[programClass] : ""}`}>
+                          {getProgramLabel(session.program)}
+                        </span>
+                      </div>
+                      <span className={styles.sessionTeam}>
+                        {session.coInstructors && session.coInstructors.length > 0 && (
+                          <>
+                            <span className={styles.sessionAvatars}>
+                              {session.coInstructors.slice(0, 3).map((co, i) => (
+                                <span
+                                  key={i}
+                                  className={styles.sessionAvatar}
+                                  style={{ background: getAvatarColor(co.name) }}
+                                >
+                                  {getInitial(co.name)}
+                                </span>
+                              ))}
+                            </span>
+                            <span className={styles.sessionNames}>
+                              {session.coInstructors.map(c => {
+                                const parts = (c.name || "").split(" ");
+                                return parts[0] + (parts[1] ? ` ${parts[1].charAt(0)}.` : "");
+                              }).join(", ")}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                      <div className={styles.sessionTags}>
+                        {session.isOut && session.subName && (
+                          <span className={`${styles.sessionTag} ${styles.out}`}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M17 1l4 4-4 4" />
+                              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                              <path d="M7 23l-4-4 4-4" />
+                              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                            Out · {session.subName.split(" ")[0]} covering
+                          </span>
+                        )}
+                        {session.isCovering && session.coveringFor && (
+                          <span className={`${styles.sessionTag} ${styles.covering}`}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M17 1l4 4-4 4" />
+                              <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+                              <path d="M7 23l-4-4 4-4" />
+                              <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                            </svg>
+                            Covering for {session.coveringFor.split(" ")[0]}
+                          </span>
+                        )}
+                        {backToBack && !session.isOut && (
+                          <span className={`${styles.sessionTag} ${styles.backToBack}`}>
+                            Back-to-back · {backToBack.gap} hr gap
+                          </span>
+                        )}
+                      </div>
+                      <span className={styles.sessionChevron}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M9 18l6-6-6-6" />
+                        </svg>
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {!showFullTerm && remainingSessionCount > 0 && (
+          <button
+            type="button"
+            className={styles.showMoreBtn}
+            onClick={() => setShowFullTerm(true)}
+          >
+            Show the rest of the term ({remainingSessionCount} more sessions)
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

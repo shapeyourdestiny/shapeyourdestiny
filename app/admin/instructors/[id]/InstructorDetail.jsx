@@ -17,6 +17,7 @@ import {
 import { useToast } from "../../components/Toast";
 import NotesHistory from "./NotesHistory";
 import AttendanceTab from "./AttendanceTab";
+import ScheduleTab from "./ScheduleTab";
 import { formatPhone } from "@/lib/format";
 import {
   TIME_BLOCKS,
@@ -31,7 +32,7 @@ import {
   adminUpdateAvailabilityAction,
   sendAvailabilityReminderAction,
 } from "@/lib/availability/actions";
-import { isSportsProgram, programColor, programShort, PROGRAMS } from "@/lib/programs";
+import { isSportsProgram, PROGRAMS } from "@/lib/programs";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -66,16 +67,6 @@ function formatDate(dateStr) {
   return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 }
 
-function formatSessionDate(dateStr) {
-  const date = new Date(dateStr + "T00:00:00");
-  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ];
-  return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}`;
-}
-
 function isStale(dateStr) {
   if (!dateStr) return false;
   const d = new Date(dateStr);
@@ -91,7 +82,7 @@ const CALENDAR_APPS = {
   other: "other app",
 };
 
-export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [], inviteDetails = null }) {
+export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [], inviteDetails = null, scheduleData = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
@@ -1322,27 +1313,10 @@ export default function InstructorDetail({ instructor, districts = [], notesData
 
       {/* Schedule Tab */}
       {currentTab === "schedule" && (
-        <div className={styles.sectionCard}>
-          <h3>Upcoming Sessions</h3>
-          {instructor.upcomingSessions?.length > 0 ? (
-            instructor.upcomingSessions.map((session, idx) => (
-              <div key={idx} className={styles.sessionRow}>
-                <span
-                  className={styles.sessionDot}
-                  style={{ background: programColor(session.program) }}
-                />
-                <span className={styles.sessionText}>
-                  {session.schoolName}
-                  <div className={styles.sessionSub}>
-                    {formatSessionDate(session.date)} &middot; {session.time}
-                  </div>
-                </span>
-              </div>
-            ))
-          ) : (
-            <div className={styles.emptyNote}>No upcoming sessions scheduled</div>
-          )}
-        </div>
+        <ScheduleTab
+          scheduleData={scheduleData}
+          calendarSyncStatus={calendarSyncStatus}
+        />
       )}
 
       {/* Attendance & Time Off Tab */}
