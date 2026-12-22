@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildCalendar, buildEventDescription } from "@/lib/calendar/ics";
 import { computeClassOccurrences } from "@/lib/schedule/occurrences";
-import { getClassTimes } from "@/lib/schedule/class-times";
+import { getClassTimes, getWeekdayAbbrev } from "@/lib/schedule/class-times";
 import { INSTRUCTOR_SLOTS } from "@/lib/schedule/slots";
 import { programShort } from "@/lib/programs";
 import crypto from "crypto";
@@ -162,13 +162,14 @@ export async function GET(request, context) {
   const rangeStart = formatDate(startDate);
   const rangeEnd = formatDate(endDate);
 
-  // Get all classes this instructor teaches
+  // Get all classes this instructor teaches, including weekday for per-day assignments
   const { data: assignments } = await supabase
     .from("class_assignments")
     .select(`
       id,
       class_id,
       slot_type,
+      weekday,
       classes:class_id (
         id,
         days,
@@ -257,6 +258,7 @@ export async function GET(request, context) {
 
   // Build events
   const events = [];
+  const addedSessionKeys = new Set(); // Dedupe: track classId|date to avoid duplicates
 
   // Process regular assignments
   for (const assignment of assignments || []) {
@@ -290,12 +292,27 @@ export async function GET(request, context) {
 
     // Build events for each occurrence
     for (const occ of occurrences) {
+      // Skip if instructor doesn't teach on this weekday (per-weekday assignments)
+      if (assignment.weekday) {
+        const occWeekday = getWeekdayAbbrev(occ.date);
+        if (occWeekday !== assignment.weekday) {
+          continue;
+        }
+      }
+
       const absenceKey = `${cls.id}|${occ.date}`;
 
       // Skip if instructor is absent
       if (absenceMap.has(absenceKey)) {
         continue;
       }
+
+      // Dedupe: skip if already added (for instructors with multiple assignment rows)
+      const sessionKey = `${cls.id}|${occ.date}`;
+      if (addedSessionKeys.has(sessionKey)) {
+        continue;
+      }
+      addedSessionKeys.add(sessionKey);
 
       // Get the correct time for this specific session date
       const { start: sessionStartTime, end: sessionEndTime } = getClassTimes(cls, occ.date);
