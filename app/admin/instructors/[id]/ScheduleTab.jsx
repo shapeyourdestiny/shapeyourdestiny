@@ -350,16 +350,6 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
           <span className={styles.weekCardSub}>Classes on top of when {firstName} can teach</span>
           <button type="button" className={styles.editAvailBtn} onClick={() => setShowAvailabilityPopup(true)}>Edit availability</button>
         </div>
-        {/* Showing note - when there's only one schedule period */}
-        {schedulePeriods && schedulePeriods.length <= 1 && schedulePeriods[0]?.startDate && (
-          <div className={styles.weekNote}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-              <rect x="3" y="5" width="18" height="16" rx="2"/>
-              <path d="M16 3v4M8 3v4M3 10h18"/>
-            </svg>
-            Showing {firstName}&apos;s classes from {new Date(schedulePeriods[0].startDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Nothing is scheduled before then.
-          </div>
-        )}
         <div className={styles.weekLegendRow}>
           <div className={styles.weekLegend}>
             <span><i className={styles.availLeg} />Can teach</span>
@@ -462,11 +452,10 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
         </div>
       </div>
 
-      {/* Upcoming Sessions Card */}
+      {/* Sessions Card */}
       <div className={styles.scheduleCard}>
         <div className={styles.scheduleCardHeader}>
-          <h3>Upcoming</h3>
-          <span className={styles.scheduleCardSub}>Every session, with subs and days off</span>
+          <h3>Sessions</h3>
           <div className={styles.scheduleToggle}>
             <span
               className={!showFullTerm ? styles.active : ""}

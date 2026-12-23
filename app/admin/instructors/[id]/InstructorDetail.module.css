@@ -3639,6 +3639,55 @@
   color: #C2462E;
 }
 
+.moreMenuItem.disabled {
+  color: #A0A8BC;
+  cursor: not-allowed;
+}
+
+.moreMenuItem.disabled svg {
+  color: #A0A8BC;
+}
+
+.moreMenuItem span {
+  display: flex;
+  flex-direction: column;
+}
+
+.moreMenuHint {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8D96B2;
+  margin-top: 2px;
+}
+
+.moreMenuBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+}
+
+.moreMenuDivider {
+  height: 1px;
+  background: #EEF2FA;
+  margin: 6px 12px;
+}
+
+.moreMenuInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #8D96B2;
+}
+
+.moreMenuInfo svg {
+  width: 15px;
+  height: 15px;
+  color: #9AA3BF;
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .detailsGrid {
