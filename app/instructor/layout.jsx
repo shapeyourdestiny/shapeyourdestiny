@@ -57,9 +57,9 @@ export default async function InstructorLayout({ children }) {
     profile = profileWithStatus;
   }
 
-  // Redirect admins to admin inbox
+  // Redirect admins to admin dashboard (Home)
   if (profile?.role === "admin") {
-    redirect("/admin/inbox");
+    redirect("/admin/dashboard");
   }
 
   // Redirect archived instructors to login with error

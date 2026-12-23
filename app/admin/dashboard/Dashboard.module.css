@@ -1,0 +1,753 @@
+/* Admin Dashboard Styles */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 30px 34px;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.headerLeft {
+  flex: 1;
+}
+
+.greeting {
+  font-family: "Baloo 2", cursive;
+  font-size: 30px;
+  color: #1F3168;
+  margin: 0;
+  line-height: 1.1;
+}
+
+.dateLine {
+  margin: 4px 0 0;
+  font-weight: 700;
+  color: #4A5170;
+  font-size: 14px;
+}
+
+.headerActions {
+  display: flex;
+  gap: 8px;
+}
+
+.actionBtn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff;
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-weight: 800;
+  font-size: 13px;
+  color: #1F3168;
+  box-shadow: 0 1px 4px rgba(20, 35, 90, 0.06);
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+}
+
+.actionBtn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.actionBtnPrimary {
+  background: #1F3168;
+  color: #fff;
+}
+
+/* Card */
+.card {
+  background: #fff;
+  border-radius: 20px;
+  padding: 20px 22px;
+  box-shadow: 0 2px 10px rgba(20, 35, 90, 0.06);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cardTitle {
+  font-family: "Baloo 2", cursive;
+  font-size: 18px;
+  color: #1F3168;
+  margin: 0;
+}
+
+.cardHint {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8D96B2;
+}
+
+.cardLink {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #1F3168;
+  text-decoration: none;
+}
+
+.cardLink svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Week Navigation */
+.weekNav {
+  display: flex;
+  gap: 4px;
+}
+
+.navBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #EAF1FC;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1F3168;
+  cursor: pointer;
+}
+
+.navBtn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Week Grid */
+.weekGrid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  position: relative;
+}
+
+.dayCol {
+  background: #F7FAFF;
+  border-radius: 14px;
+  padding: 10px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dayColToday {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #1F3168;
+}
+
+.dayColBreak {
+  background: repeating-linear-gradient(135deg, #F3F6FC 0 8px, #EBF0F9 8px 16px);
+}
+
+.dayHeader {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.dayName {
+  font-size: 12px;
+  font-weight: 800;
+  color: #8D96B2;
+}
+
+.dayColToday .dayName {
+  color: #1F3168;
+}
+
+.dayNum {
+  font-family: "Baloo 2", cursive;
+  font-size: 18px;
+  color: #1F3168;
+  line-height: 1;
+}
+
+.noClasses {
+  font-size: 12px;
+  font-weight: 700;
+  color: #A9B1C8;
+}
+
+.moreClasses {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8D96B2;
+  margin-top: auto;
+}
+
+/* Session Block */
+.sessionBlock {
+  border-radius: 10px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.sessionBlockBad {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #D9573E;
+}
+
+.sessionTime {
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.sessionSchool {
+  font-size: 11.5px;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.noSubPill {
+  align-self: flex-start;
+  margin-top: 3px;
+  font-size: 10px;
+  font-weight: 900;
+  background: #fff;
+  color: #B0402C;
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.breakLabel {
+  position: absolute;
+  top: 62px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #4A5170;
+}
+
+/* To Do Grid */
+.todoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+/* App Reminders */
+.appReminders {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.caughtUp {
+  font-size: 14px;
+  font-weight: 700;
+  color: #8D96B2;
+  text-align: center;
+  padding: 40px 0;
+}
+
+.reminderGroup {
+  margin-bottom: 0;
+}
+
+.reminderGroupHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #4A5170;
+  margin: 0 0 6px 2px;
+}
+
+.reminderGroupHeader i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dotRed {
+  background: #D9573E;
+}
+
+.dotOrange {
+  background: #F29A4A;
+}
+
+.dotNavy {
+  background: #8FA3D6;
+}
+
+.reminderCount {
+  font-style: normal;
+  color: #A9B1C8;
+}
+
+.reminderRow {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 14px;
+  background: #F7FAFF;
+  margin-bottom: 6px;
+  border-left: 4px solid transparent;
+  text-decoration: none;
+  color: inherit;
+}
+
+.reminderGroupRed .reminderRow {
+  border-left-color: #D9573E;
+  background: #FFF7F5;
+}
+
+.reminderGroupOrange .reminderRow {
+  border-left-color: #F29A4A;
+  background: #FFFAF3;
+}
+
+.reminderGroupNavy .reminderRow {
+  border-left-color: #C9D4EA;
+}
+
+.reminderIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(20, 35, 90, 0.08);
+}
+
+.reminderIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.reminderGroupRed .reminderIcon {
+  color: #B0402C;
+}
+
+.reminderGroupOrange .reminderIcon {
+  color: #B5651D;
+}
+
+.reminderGroupNavy .reminderIcon {
+  color: #1F3168;
+}
+
+.reminderContent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.reminderTitle {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.reminderMeta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8D96B2;
+}
+
+.reminderAction {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1F3168;
+  background: #fff;
+  border: 1px solid #DCE6F7;
+  border-radius: 999px;
+  padding: 5px 9px 5px 12px;
+  white-space: nowrap;
+}
+
+.reminderAction svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Team To-dos */
+.teamTodos {
+  background: #F7FAFF;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.teamTodosHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.teamTodosTitle {
+  font-family: "Baloo 2", cursive;
+  font-size: 16px;
+  color: #1F3168;
+  margin: 0;
+}
+
+.todoTabs {
+  display: flex;
+  background: #E6EDF9;
+  border-radius: 999px;
+  padding: 3px;
+}
+
+.todoTab {
+  font-size: 12px;
+  font-weight: 800;
+  color: #4A5170;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.todoTabActive {
+  background: #fff;
+  color: #1F3168;
+}
+
+.todoTabCount {
+  font-style: normal;
+  color: #A9B1C8;
+}
+
+.todoTabCountActive {
+  font-style: normal;
+  color: #F29A4A;
+}
+
+/* Add To-do Row */
+.addTodoRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #fff;
+  border: 1.5px dashed #C9D4EA;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  color: #1F3168;
+}
+
+.addTodoRow > svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.addTodoInput {
+  flex: 1;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #18213F;
+  border: none;
+  background: transparent;
+  outline: none;
+}
+
+.addTodoInput::placeholder {
+  color: #9AA3BF;
+}
+
+.todoOption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4A5170;
+  background: #EAF1FC;
+  border-radius: 999px;
+  padding: 3px 9px;
+  border: none;
+  cursor: pointer;
+}
+
+.todoOption svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* To-do Sections */
+.todoSectionHeader {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #8D96B2;
+  margin: 10px 2px 6px;
+}
+
+.todoSectionHeaderDone {
+  display: flex;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #4A5170;
+  margin: 14px 2px 6px;
+}
+
+.doneCount {
+  font-style: normal;
+  color: #A9B1C8;
+}
+
+/* To-do Row */
+.todoRow {
+  display: grid;
+  grid-template-columns: 22px 1fr 30px;
+  gap: 11px;
+  align-items: center;
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+}
+
+.todoRowHigh {
+  box-shadow: inset 3px 0 0 #D9573E;
+}
+
+.todoRowDone {
+  background: transparent;
+}
+
+.todoCheckbox {
+  width: 20px;
+  height: 20px;
+  border: 2px solid #B8C3DA;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  cursor: pointer;
+}
+
+.todoCheckbox svg {
+  width: 12px;
+  height: 12px;
+  color: #fff;
+  display: none;
+}
+
+.todoCheckboxDone {
+  background: #3E9A5B;
+  border-color: #3E9A5B;
+}
+
+.todoCheckboxDone svg {
+  display: block;
+}
+
+.todoContent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.todoTitle {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.todoTitleDone {
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: line-through;
+  color: #9AA3BF;
+}
+
+.todoMeta {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8D96B2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.todoOverdue {
+  color: #D9573E;
+}
+
+.todoFromPill {
+  background: #E8F5EC;
+  color: #2F7A45;
+  border-radius: 999px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.todoPillHigh {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 1px 7px;
+  vertical-align: 2px;
+  background: #FCE9E6;
+  color: #B0402C;
+}
+
+.todoPillLow {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 10px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 1px 7px;
+  vertical-align: 2px;
+  background: #EEF2F9;
+  color: #8D96B2;
+}
+
+.todoAvatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.noTodos {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9AA3BF;
+  text-align: center;
+  padding: 20px 0;
+}
+
+/* Mobile Styles */
+@media (max-width: 900px) {
+  .page {
+    padding: 20px 16px;
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+    order: -1;
+  }
+
+  .actionBtnPrimary {
+    order: -1;
+  }
+
+  .weekGrid {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
+  }
+
+  .dayCol {
+    min-width: 140px;
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+
+  .breakLabel {
+    display: none;
+  }
+
+  .todoGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .teamTodos {
+    order: -1;
+  }
+
+  .todoTabs {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 600px) {
+  .greeting {
+    font-size: 24px;
+  }
+
+  .dateLine {
+    font-size: 12px;
+  }
+
+  .actionBtn {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  .actionBtn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .cardTitle {
+    font-size: 16px;
+  }
+
+  .reminderTitle {
+    font-size: 13px;
+  }
+
+  .reminderMeta {
+    font-size: 11px;
+  }
+
+  .todoTitle {
+    font-size: 13px;
+  }
+}

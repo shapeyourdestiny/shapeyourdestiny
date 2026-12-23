@@ -9,6 +9,17 @@ import styles from "./Sidebar.module.css";
 // All navigation items in one list
 const NAV_ITEMS = [
   {
+    href: "/admin/dashboard",
+    label: "Home",
+    shortLabel: "Home",
+    showInTabs: true,
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+      </svg>
+    ),
+  },
+  {
     href: "/admin/inbox",
     label: "Inbox",
     shortLabel: "Inbox",
@@ -220,8 +231,8 @@ export default function Sidebar({ profile, incidentCount = 0, inboxCount = 0, pa
 
         <nav className={styles.nav}>
           <span className={styles.navLabel}>Overview</span>
-          {NAV_ITEMS.slice(0, 5).map((item) => {
-            const isActive = pathname === item.href || (item.href !== "/admin/inbox" && pathname.startsWith(item.href));
+          {NAV_ITEMS.slice(0, 6).map((item) => {
+            const isActive = pathname === item.href || (item.href !== "/admin/inbox" && item.href !== "/admin/dashboard" && pathname.startsWith(item.href));
             const badgeCount = getBadgeCount(item);
             return (
               <a
@@ -238,7 +249,7 @@ export default function Sidebar({ profile, incidentCount = 0, inboxCount = 0, pa
             );
           })}
           <span className={styles.navLabel} style={{ marginTop: 16 }}>Operations</span>
-          {NAV_ITEMS.slice(5).map((item) => {
+          {NAV_ITEMS.slice(6).map((item) => {
             const isActive = pathname === item.href || pathname.startsWith(item.href);
             const badgeCount = getBadgeCount(item);
             return (
