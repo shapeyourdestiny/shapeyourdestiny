@@ -4,6 +4,8 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./InstructorDetail.module.css";
 import { isSportsProgram } from "@/lib/programs";
+import EditAvailabilityPopup from "./EditAvailabilityPopup";
+import { useToast } from "../../components/Toast";
 
 /**
  * Get a short name from a full name (e.g., "Heather Smith" -> "Heather S.")
@@ -121,11 +123,13 @@ function getProgramLabel(program) {
   return "Wellness";
 }
 
-export default function ScheduleTab({ scheduleData, instructorName, availability, availabilityHistory, attendanceData }) {
+export default function ScheduleTab({ scheduleData, instructorName, availability, availabilityHistory, attendanceData, profileId }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const [showFullTerm, setShowFullTerm] = useState(false);
   const [showOlderTerms, setShowOlderTerms] = useState(false);
   const [expandedPeriods, setExpandedPeriods] = useState([]);
+  const [showAvailabilityPopup, setShowAvailabilityPopup] = useState(false);
 
   // Get first name for personalization
   const firstName = useMemo(() => {
@@ -361,7 +365,7 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
             <span><i className={styles.availLeg} />Can teach</span>
             <span><i className={styles.classLeg} />Class</span>
           </div>
-          <button type="button" className={styles.weekLink}>Edit availability</button>
+          <button type="button" className={styles.weekLink} onClick={() => setShowAvailabilityPopup(true)}>Edit availability</button>
           {availabilityHistory && availabilityHistory.length > 0 && (
             <button type="button" className={styles.weekLink}>Change history ({availabilityHistory.length})</button>
           )}
@@ -972,6 +976,18 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
           )}
         </div>
       )}
+
+      {/* Edit Availability Popup */}
+      <EditAvailabilityPopup
+        open={showAvailabilityPopup}
+        onClose={() => setShowAvailabilityPopup(false)}
+        profileId={profileId}
+        availability={availability}
+        onSaved={() => {
+          showToast({ message: "Availability saved", type: "success" });
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

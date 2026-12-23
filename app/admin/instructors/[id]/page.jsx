@@ -102,7 +102,7 @@ export default async function InstructorDetailPage({ params }) {
     // Table may not exist yet
   }
 
-  // Fetch pay rate
+  // Fetch pay rate (legacy)
   let payRate = null;
   try {
     const { data: payRateData } = await supabase
@@ -111,6 +111,19 @@ export default async function InstructorDetailPage({ params }) {
       .eq("profile_id", id)
       .single();
     payRate = payRateData?.rate_per_class ?? null;
+  } catch {
+    // Table may not exist yet
+  }
+
+  // Fetch program rates (new per-program rates)
+  let programRates = [];
+  try {
+    const { data: ratesData } = await supabase
+      .from("instructor_program_rates")
+      .select("id, program, rate, unit, effective_date")
+      .eq("profile_id", id)
+      .order("effective_date", { ascending: false });
+    programRates = ratesData || [];
   } catch {
     // Table may not exist yet
   }
@@ -247,6 +260,7 @@ export default async function InstructorDetailPage({ params }) {
         attendanceData={attendanceData}
         calendarSyncStatus={calendarSyncStatus}
         payRate={payRate}
+        programRates={programRates}
         classNotes={classNotes}
         sessionReviews={sessionReviews}
         availability={availability}

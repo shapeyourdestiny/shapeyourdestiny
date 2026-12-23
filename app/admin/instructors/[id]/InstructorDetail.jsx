@@ -15,7 +15,6 @@ import {
 } from "@/lib/instructors/actions";
 import { useToast } from "../../components/Toast";
 import NotesHistory from "./NotesHistory";
-import AttendanceTab from "./AttendanceTab";
 import ScheduleTab from "./ScheduleTab";
 import { formatPhone } from "@/lib/format";
 import {
@@ -32,6 +31,7 @@ import {
   sendAvailabilityReminderAction,
 } from "@/lib/availability/actions";
 import { isSportsProgram, PROGRAMS } from "@/lib/programs";
+import EditProfilePopup from "./EditProfilePopup";
 
 const AVATAR_COLORS = [
   "#3E8FA0",
@@ -81,12 +81,13 @@ const CALENDAR_APPS = {
   other: "other app",
 };
 
-export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [], inviteDetails = null, scheduleData = null }) {
+export default function InstructorDetail({ instructor, districts = [], notesData, attendanceData, calendarSyncStatus, payRate: initialPayRate, programRates: initialProgramRates = [], classNotes = [], sessionReviews = [], availability = null, availabilityHistory = [], currentClasses = [], inviteDetails = null, scheduleData = null }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { showToast } = useToast();
   const [loading, setLoading] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [showEditProfilePopup, setShowEditProfilePopup] = useState(false);
 
   // Edit form state
   const [fullName, setFullName] = useState(instructor.full_name || "");
@@ -393,7 +394,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
             </div>
           </div>
           <div className={styles.pact}>
-            <button type="button" className={styles.editProfileBtn} onClick={handleStartEdit}>
+            <button type="button" className={styles.editProfileBtn} onClick={() => setShowEditProfilePopup(true)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
@@ -446,22 +447,32 @@ export default function InstructorDetail({ instructor, districts = [], notesData
         <div className={styles.pinfo2}>
           <span className={styles.lbl}>Programs &amp; pay</span>
           <div className={styles.pp2}>
-            {PROGRAMS.filter(p => instructor.sessionsByProgram?.[p.key] > 0).map(p => (
-              <span key={p.key} className={styles.prg}>
-                <i className={`${styles.prgDot} ${styles[p.key]}`} />
-                {p.name}
-                {payRate != null ? (
-                  <><b>${Number(payRate).toFixed(0)}</b><em>/ class</em></>
-                ) : (
-                  <b className={styles.miss}>Not set</b>
-                )}
-              </span>
-            ))}
-            {payRate && (
-              <span className={`${styles.prg} ${styles.training}`}>
-                Training <b>${Number(payRate * 0.5).toFixed(0)}</b><em>/ hr</em>
-              </span>
-            )}
+            {PROGRAMS.filter(p => instructor.sessionsByProgram?.[p.key] > 0).map(p => {
+              // Check for per-program rate first, fall back to legacy payRate
+              const programRate = initialProgramRates.find(r => r.program === p.key);
+              const rate = programRate?.rate ?? payRate;
+              const unit = programRate?.unit || "class";
+              return (
+                <span key={p.key} className={styles.prg}>
+                  <i className={`${styles.prgDot} ${styles[p.key]}`} />
+                  {p.name}
+                  {rate != null ? (
+                    <><b>${Number(rate).toFixed(0)}</b><em>/ {unit}</em></>
+                  ) : (
+                    <b className={styles.miss}>Not set</b>
+                  )}
+                </span>
+              );
+            })}
+            {(() => {
+              const trainingRate = initialProgramRates.find(r => r.program === "training");
+              const rate = trainingRate?.rate ?? (payRate ? payRate * 0.5 : null);
+              return rate != null ? (
+                <span className={`${styles.prg} ${styles.training}`}>
+                  Training <b>${Number(rate).toFixed(0)}</b><em>/ hr</em>
+                </span>
+              ) : null;
+            })()}
           </div>
         </div>
       </div>
@@ -1331,6 +1342,7 @@ export default function InstructorDetail({ instructor, districts = [], notesData
           availability={availability}
           availabilityHistory={availabilityHistory}
           attendanceData={attendanceData}
+          profileId={instructor.id}
         />
       )}
 
@@ -1508,6 +1520,18 @@ export default function InstructorDetail({ instructor, districts = [], notesData
           </div>
         </div>
       )}
+
+      {/* Edit Profile Popup */}
+      <EditProfilePopup
+        open={showEditProfilePopup}
+        onClose={() => setShowEditProfilePopup(false)}
+        instructor={instructor}
+        programRates={initialProgramRates}
+        onSaved={() => {
+          showToast({ message: "Profile saved", type: "success" });
+          router.refresh();
+        }}
+      />
     </div>
   );
 }
