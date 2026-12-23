@@ -229,24 +229,6 @@ export default function InboxClient({ inboxData, profile }) {
     }
   };
 
-  // Handle payroll check click - navigate instead of expand
-  const handlePayrollClick = async (item) => {
-    if (!item.isRead && !localReads[item.id]) {
-      setLocalReads((prev) => ({ ...prev, [item.id]: true }));
-      await markInboxRead("payrollcheck", item.periodStart);
-    }
-    router.push(`/instructor/past?period=${item.periodStart}`);
-  };
-
-  // Handle payroll issue resolved click
-  const handlePayrollIssueClick = async (item) => {
-    if (!item.isRead && !localReads[item.id]) {
-      setLocalReads((prev) => ({ ...prev, [item.id]: true }));
-      await markInboxRead("payrollissue", item.issueId);
-    }
-    router.push("/instructor/past");
-  };
-
   // Handle mark all read
   const handleMarkAllRead = async () => {
     setLoading(true);
@@ -343,94 +325,6 @@ export default function InboxClient({ inboxData, profile }) {
   const renderCard = (item, isRead) => {
     const isExpanded = expandedId === item.id;
     const actuallyRead = isRead || localReads[item.id];
-
-    // Handle special click actions
-    if (item.type === "payroll_check") {
-      return (
-        <div
-          key={item.id}
-          className={`${styles.card} ${!actuallyRead ? styles.cardUnread : ""}`}
-        >
-          <button
-            type="button"
-            className={styles.cardHeader}
-            onClick={() => handlePayrollClick(item)}
-            aria-label={`Check your classes for ${item.periodRange}`}
-          >
-            <div className={styles.avatar}>
-              <div className={`${styles.avatarCircle} ${styles.avatarTeal}`}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="3" width="18" height="18" rx="2" />
-                  <path d="M9 12l2 2 4-4" />
-                </svg>
-              </div>
-              {!actuallyRead && <span className={styles.unreadDot} aria-hidden="true" />}
-            </div>
-            <div className={styles.cardMain}>
-              <div className={`${styles.cardFrom} ${styles.cardFromTeal}`}>
-                Class check
-              </div>
-              <p className={`${styles.cardTitle} ${actuallyRead ? styles.cardTitleRead : ""}`}>
-                Check your classes for {item.periodRange}
-              </p>
-              <p className={styles.cardPreview}>
-                Due {formatDayDate(item.deadline)}. Takes a few seconds.
-              </p>
-            </div>
-            <div className={styles.cardMeta}>
-              <span className={styles.cardTime}>{formatTimeAgo(item.createdAt)}</span>
-              <svg className={styles.cardChevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </div>
-            {!actuallyRead && <span className={styles.srOnly}>New</span>}
-          </button>
-        </div>
-      );
-    }
-
-    if (item.type === "payroll_issue_resolved") {
-      return (
-        <div
-          key={item.id}
-          className={`${styles.card} ${!actuallyRead ? styles.cardUnread : ""}`}
-        >
-          <button
-            type="button"
-            className={styles.cardHeader}
-            onClick={() => handlePayrollIssueClick(item)}
-            aria-label={`The office fixed your ${item.periodRange} classes`}
-          >
-            <div className={styles.avatar}>
-              <div className={`${styles.avatarCircle} ${styles.avatarTeal}`}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                  <path d="M20 6L9 17l-5-5" />
-                </svg>
-              </div>
-              {!actuallyRead && <span className={styles.unreadDot} aria-hidden="true" />}
-            </div>
-            <div className={styles.cardMain}>
-              <div className={`${styles.cardFrom} ${styles.cardFromTeal}`}>
-                Issue resolved
-              </div>
-              <p className={`${styles.cardTitle} ${actuallyRead ? styles.cardTitleRead : ""}`}>
-                The office fixed your {item.periodRange} classes
-              </p>
-              {item.resolutionNote && (
-                <p className={styles.cardPreview}>{truncate(item.resolutionNote)}</p>
-              )}
-            </div>
-            <div className={styles.cardMeta}>
-              <span className={styles.cardTime}>{formatTimeAgo(item.resolvedAt)}</span>
-              <svg className={styles.cardChevron} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </div>
-            {!actuallyRead && <span className={styles.srOnly}>New</span>}
-          </button>
-        </div>
-      );
-    }
 
     // Semester review card - special gradient card at top of Updates
     if (item.type === "session_review") {

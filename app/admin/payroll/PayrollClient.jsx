@@ -10,7 +10,6 @@ import {
   approvePeriod,
   markPaid,
   saveSettings,
-  resolveIssue,
   logActivity,
 } from "@/lib/payroll/actions.js";
 
@@ -71,7 +70,6 @@ export default function PayrollClient({
   const [error, setError] = useState(null);
   const [selectedInstructor, setSelectedInstructor] = useState(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [showApproveWarning, setShowApproveWarning] = useState(null);
 
   const isPeriodEnded = period.endDate < today;
   const isPeriodApproved = periodData.period?.status === "approved";
@@ -90,30 +88,10 @@ export default function PayrollClient({
 
     const result = await approvePeriod(periodData.period.id);
 
-    if (result.warning) {
-      setShowApproveWarning(result);
-      setLoading((prev) => ({ ...prev, approve: false }));
-      return;
-    }
-
     if (result.error) {
       setError(result.error);
       setLoading((prev) => ({ ...prev, approve: false }));
       return;
-    }
-
-    setLoading((prev) => ({ ...prev, approve: false }));
-    router.refresh();
-  };
-
-  const handleApproveAnyway = async () => {
-    setLoading((prev) => ({ ...prev, approve: true }));
-    setShowApproveWarning(null);
-
-    const result = await approvePeriod(periodData.period.id, true);
-
-    if (result.error) {
-      setError(result.error);
     }
 
     setLoading((prev) => ({ ...prev, approve: false }));
@@ -156,42 +134,6 @@ export default function PayrollClient({
 
     const config = statusConfig[status] || statusConfig.open;
     return <span className={`${styles.statusBadge} ${config.className}`}>{config.label}</span>;
-  };
-
-  const renderCheckStatus = (instructor) => {
-    if (!instructor.checkStatus) return null;
-
-    switch (instructor.checkStatus) {
-      case "confirmed":
-        return (
-          <span className={styles.checkConfirmed}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-            Confirmed
-          </span>
-        );
-      case "flagged":
-        return (
-          <button
-            className={styles.checkFlagged}
-            onClick={() => setSelectedInstructor(instructor)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            {instructor.issueCount} issue{instructor.issueCount !== 1 ? "s" : ""}
-          </button>
-        );
-      case "no_reply":
-        return (
-          <span className={styles.checkNoReply} title="Went with what's listed">
-            No reply
-          </span>
-        );
-      default:
-        return null;
-    }
   };
 
   return (
@@ -275,21 +217,6 @@ export default function PayrollClient({
             </button>
           </div>
 
-          {/* Check Banner */}
-          {periodData.isCheckOpen && (
-            <div className={styles.checkBanner}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-              <span>
-                Class check open until {formatDateFull(periodData.checkDeadline)}.{" "}
-                {periodData.checkCounts?.confirmed || 0} confirmed ·{" "}
-                {periodData.checkCounts?.flagged || 0} flagged ·{" "}
-                {periodData.checkCounts?.noReply || 0} waiting
-              </span>
-            </div>
-          )}
-
           {/* Period Summary */}
           {!periodData.anyoneHasWork && isPeriodEnded && (
             <div className={styles.emptyPeriod}>
@@ -340,7 +267,6 @@ export default function PayrollClient({
                       <th>Rate</th>
                       <th>Adjustments</th>
                       <th>Total</th>
-                      <th>Class Check</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -395,7 +321,6 @@ export default function PayrollClient({
                         <td className={styles.totalCell}>
                           {formatMoney(instructor.totalAmount)}
                         </td>
-                        <td>{renderCheckStatus(instructor)}</td>
                         <td>
                           <button
                             className={styles.viewBtn}
@@ -533,42 +458,10 @@ export default function PayrollClient({
       {selectedInstructor && (
         <InstructorDrawer
           instructor={selectedInstructor}
-          period={periodData.period}
           isOpen={!!selectedInstructor}
           onClose={() => setSelectedInstructor(null)}
-          onRefresh={() => router.refresh()}
         />
       )}
-
-      {/* Approve Warning Modal */}
-      <Modal open={!!showApproveWarning} onClose={() => setShowApproveWarning(null)}>
-        <div className={styles.warningModal}>
-          <h3>Approve with open items?</h3>
-          <p>
-            {showApproveWarning?.openIssues > 0 && (
-              <span>{showApproveWarning.openIssues} open issue{showApproveWarning.openIssues !== 1 ? "s" : ""} </span>
-            )}
-            {showApproveWarning?.checkOpen && (
-              <span>Class check is still open</span>
-            )}
-          </p>
-          <div className={styles.warningActions}>
-            <button
-              className={styles.cancelBtn}
-              onClick={() => setShowApproveWarning(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className={styles.primaryBtn}
-              onClick={handleApproveAnyway}
-              disabled={loading.approve}
-            >
-              Approve Anyway
-            </button>
-          </div>
-        </div>
-      </Modal>
 
       {/* Settings Modal */}
       <Modal open={showSettingsModal} onClose={() => setShowSettingsModal(false)}>
@@ -588,17 +481,7 @@ export default function PayrollClient({
 /**
  * Instructor Detail Drawer
  */
-function InstructorDrawer({ instructor, period: _period, isOpen, onClose, onRefresh }) {
-  // Note: _period, _loading, and _handleResolveIssue are reserved for issue resolution feature
-  const [_loading, _setLoading] = useState({});
-
-  const _handleResolveIssue = async (issueId, note) => {
-    _setLoading((prev) => ({ ...prev, [issueId]: true }));
-    await resolveIssue(issueId, note);
-    _setLoading((prev) => ({ ...prev, [issueId]: false }));
-    onRefresh();
-  };
-
+function InstructorDrawer({ instructor, isOpen, onClose }) {
   if (!isOpen) return null;
 
   const taughtLines = instructor.lines.filter((l) => l.source === "taught" && !l.isUpcoming);
@@ -665,17 +548,6 @@ function InstructorDrawer({ instructor, period: _period, isOpen, onClose, onRefr
               </p>
             )}
           </div>
-
-          {/* Issues Section */}
-          {instructor.issueCount > 0 && (
-            <div className={styles.drawerSection}>
-              <h4>Open Issues</h4>
-              <p className={styles.issuesNote}>
-                Resolve these before approving payroll.
-              </p>
-              {/* Issues would be loaded here */}
-            </div>
-          )}
 
           {/* Taught Classes */}
           {taughtLines.length > 0 && (
