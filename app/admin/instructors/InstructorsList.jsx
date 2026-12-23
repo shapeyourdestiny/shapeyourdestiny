@@ -11,8 +11,9 @@ import ClassPanel from "./ClassPanel";
 import DraftBar from "@/app/admin/components/DraftBar";
 import PlanReviewModal from "./PlanReviewModal";
 import SendAssignmentsModal from "./SendAssignmentsModal";
-import { WEEKDAYS, formatHoursCompact } from "@/lib/availability/blocks";
+import { WEEKDAYS } from "@/lib/availability/blocks";
 import { sendBulkAvailabilityReminderAction } from "@/lib/availability/actions";
+import { PROGRAMS, programColor } from "@/lib/programs";
 import {
   addToDraftAction,
   removeDraftAction,
@@ -61,6 +62,18 @@ function isStale(dateStr) {
   return days > 90;
 }
 
+function formatPhone(phone) {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  if (digits.length === 11 && digits[0] === "1") {
+    return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  }
+  return phone;
+}
+
 function hasAvailabilityData(avail) {
   if (!avail) return false;
   if (avail.hours && Object.keys(avail.hours).length > 0) return true;
@@ -84,9 +97,12 @@ export default function InstructorsList({
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [programFilter, setProgramFilter] = useState("all");
   const [addPanelOpen, setAddPanelOpen] = useState(false);
   const [view, setView] = useState(initialView);
   const [sendingReminder, setSendingReminder] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
 
   // Scheduling board state
   const [drafts, setDrafts] = useState(initialDrafts);
@@ -144,6 +160,60 @@ export default function InstructorsList({
     return map;
   }, [allClasses]);
 
+  // Calculate needs attention for each instructor
+  const getAttentionItems = useCallback((inst) => {
+    const items = [];
+
+    // Check for missing pay rates
+    if (inst.programs && inst.programs.length > 0) {
+      const missingRates = inst.programs.filter(p => !p.rate && p.rate !== 0);
+      if (missingRates.length > 0) {
+        if (missingRates.length === inst.programs.length) {
+          items.push({ type: "orange", text: "No pay rate set" });
+        } else {
+          missingRates.forEach(p => {
+            items.push({ type: "orange", text: `${p.name} rate not set` });
+          });
+        }
+      }
+    }
+
+    // Check if invited but hasn't signed in for more than 3 days
+    if (inst.status === "invited") {
+      const invitedAt = inst.invited_at ? new Date(inst.invited_at) : null;
+      if (invitedAt) {
+        const daysSinceInvite = (Date.now() - invitedAt.getTime()) / (1000 * 60 * 60 * 24);
+        if (daysSinceInvite > 3) {
+          items.push({ type: "orange", text: "Hasn't signed in yet" });
+        }
+      }
+    }
+
+    // Check for duplicate accounts (same name, email, or phone)
+    const isDuplicate = instructors.some(other =>
+      other.id !== inst.id &&
+      other.linked_profile_id !== inst.id &&
+      inst.linked_profile_id !== other.id &&
+      (
+        other.full_name === inst.full_name ||
+        (inst.email && other.email === inst.email) ||
+        (inst.phone && other.phone === inst.phone)
+      )
+    );
+    if (isDuplicate) {
+      items.push({ type: "red", text: "Possible duplicate account" });
+    }
+
+    return items;
+  }, [instructors]);
+
+  // Count people with attention items (for chip count)
+  const needsAttentionCount = useMemo(() => {
+    return instructors.filter(inst =>
+      inst.status !== "archived" && getAttentionItems(inst).length > 0
+    ).length;
+  }, [instructors, getAttentionItems]);
+
   // Filter instructors
   const filteredInstructors = useMemo(() => {
     return instructors.filter((inst) => {
@@ -155,14 +225,26 @@ export default function InstructorsList({
         (inst.phone && inst.phone.includes(q)) ||
         (inst.teachesAt && inst.teachesAt.toLowerCase().includes(q));
 
-      let matchesStatus = statusFilter === "all" || inst.status === statusFilter;
-      if (statusFilter === "pending") {
-        matchesStatus = inst.status === "invited" || inst.status === "not_invited";
+      let matchesStatus = true;
+      if (statusFilter === "all") {
+        matchesStatus = inst.status !== "archived";
+      } else if (statusFilter === "needsAttention") {
+        matchesStatus = inst.status !== "archived" && getAttentionItems(inst).length > 0;
+      } else if (statusFilter === "invited") {
+        matchesStatus = inst.status === "invited";
+      } else if (statusFilter === "archived") {
+        matchesStatus = inst.status === "archived";
       }
 
-      return matchesSearch && matchesStatus;
+      // Program filter
+      let matchesProgram = programFilter === "all";
+      if (!matchesProgram && inst.programs) {
+        matchesProgram = inst.programs.some(p => p.key === programFilter);
+      }
+
+      return matchesSearch && matchesStatus && matchesProgram;
     });
-  }, [instructors, searchQuery, statusFilter]);
+  }, [instructors, searchQuery, statusFilter, programFilter, getAttentionItems]);
 
   const handleViewChange = useCallback((newView) => {
     setView(newView);
@@ -427,6 +509,40 @@ export default function InstructorsList({
     });
   };
 
+  // Copy handlers
+  const handleCopyEmail = (e, email, id) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(email);
+    setCopiedId(`email-${id}`);
+    setToast(`Copied ${email}`);
+    setTimeout(() => {
+      setCopiedId(null);
+      setToast(null);
+    }, 2000);
+  };
+
+  const handleCopyPhone = (e, phone, id) => {
+    e.stopPropagation();
+    // Copy raw digits
+    const digits = phone.replace(/\D/g, "");
+    navigator.clipboard.writeText(digits);
+    setCopiedId(`phone-${id}`);
+    setToast(`Copied ${formatPhone(phone)}`);
+    setTimeout(() => {
+      setCopiedId(null);
+      setToast(null);
+    }, 2000);
+  };
+
+  const handleCopyAllEmails = () => {
+    const emails = filteredInstructors
+      .filter((inst) => inst.email)
+      .map((inst) => inst.email);
+    navigator.clipboard.writeText(emails.join(", "));
+    setToast(`Copied ${emails.length} emails`);
+    setTimeout(() => setToast(null), 2000);
+  };
+
   return (
     <div className={styles.container}>
       {/* Draft Bar */}
@@ -467,66 +583,98 @@ export default function InstructorsList({
         </button>
       </div>
 
-      <div className={styles.controlsRow}>
-        <div className={styles.searchWrap}>
-          <svg
-            className={styles.searchIcon}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="M21 21l-4.35-4.35" />
+      <div className={styles.toolbar}>
+        <div className={styles.toolbarSearch}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-4-4" />
           </svg>
           <input
             type="text"
-            className={styles.searchInput}
-            placeholder="Search name, email, phone, or school..."
+            placeholder="Search people"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className={styles.filterRow}>
-          <div className={styles.statusFilter}>
-            {[
-              ["all", "All"],
-              ["active", "Active"],
-              ["pending", "Not signed up"],
-              ["archived", "Archived"],
-            ].map(([status, label]) => (
-              <button
-                key={status}
-                type="button"
-                className={`${styles.filterPill} ${statusFilter === status ? styles.filterPillActive : ""}`}
-                onClick={() => setStatusFilter(status)}
-              >
-                {label}
-                <span className={styles.pillCount}>{statusCounts[status]}</span>
-              </button>
-            ))}
-          </div>
+
+        <div className={styles.filterChips}>
+          <button
+            type="button"
+            className={`${styles.filterChipNew} ${statusFilter === "all" ? styles.filterChipNewActive : ""}`}
+            onClick={() => setStatusFilter("all")}
+          >
+            All <span className={styles.filterChipCount}>{statusCounts.all - statusCounts.archived}</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterChipNew} ${statusFilter === "needsAttention" ? styles.filterChipNewActive : ""}`}
+            onClick={() => setStatusFilter("needsAttention")}
+          >
+            Needs attention{" "}
+            {needsAttentionCount > 0 ? (
+              <span className={styles.filterChipCountOrange}>{needsAttentionCount}</span>
+            ) : (
+              <span className={styles.filterChipCount}>0</span>
+            )}
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterChipNew} ${statusFilter === "invited" ? styles.filterChipNewActive : ""}`}
+            onClick={() => setStatusFilter("invited")}
+          >
+            Invited <span className={styles.filterChipCount}>{statusCounts.invited || 0}</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.filterChipNew} ${statusFilter === "archived" ? styles.filterChipNewActive : ""}`}
+            onClick={() => setStatusFilter("archived")}
+          >
+            Archived <span className={styles.filterChipCount}>{statusCounts.archived || 0}</span>
+          </button>
         </div>
-        <div className={styles.headerActions}>
+
+        <button
+          type="button"
+          className={styles.programSelect}
+          onClick={() => {
+            const programs = ["all", ...PROGRAMS.map((p) => p.key)];
+            const idx = programs.indexOf(programFilter);
+            const next = programs[(idx + 1) % programs.length];
+            setProgramFilter(next);
+          }}
+        >
+          {programFilter === "all"
+            ? "All programs"
+            : PROGRAMS.find((p) => p.key === programFilter)?.name || programFilter}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+
+        <div className={styles.toolbarRight}>
+          <button type="button" className={styles.copyEmailsBtn} onClick={handleCopyAllEmails}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+            </svg>
+            Copy emails ({filteredInstructors.filter((i) => i.email).length})
+          </button>
           <button
             type="button"
             className={styles.addBtn}
             onClick={() => setAddPanelOpen(true)}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Add person
+            + Add person
           </button>
           <a
             href="/our-team"
             target="_blank"
             rel="noopener noreferrer"
-            className={styles.staffPageBtn}
+            className={styles.staffLink}
           >
-            View staff page
+            Staff page
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" />
+              <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
             </svg>
           </a>
         </div>
@@ -608,9 +756,10 @@ export default function InstructorsList({
         <div className={styles.listCard}>
           <div className={styles.listHead}>
             <span>Person</span>
-            <span>Availability</span>
-            <span>Account</span>
-            <span>Status</span>
+            <span>Contact</span>
+            <span>Programs</span>
+            <span>Needs attention</span>
+            <span></span>
           </div>
           <div className={styles.listBody}>
             {filteredInstructors.length === 0 ? (
@@ -628,20 +777,13 @@ export default function InstructorsList({
                   onClick={() => setAddPanelOpen(true)}
                   style={{ marginTop: 16 }}
                 >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
-                  Add person
+                  + Add person
                 </button>
               </div>
             ) : (
               filteredInstructors.map((instructor) => {
-                const avail = availabilityMap[instructor.id];
-                const hasAvailability = hasAvailabilityData(avail);
-                const hoursCompact = hasAvailability ? formatHoursCompact(avail.hours) : null;
-                const currentClasses = assignmentCounts[instructor.id] || 0;
-                const maxClasses = avail?.max_classes_per_week;
-                const stale = hasAvailability && isStale(avail.updated_at);
+                const attentionItems = getAttentionItems(instructor);
+                const isOfficeOnly = !instructor.programs || instructor.programs.length === 0;
 
                 return (
                   <div
@@ -649,100 +791,131 @@ export default function InstructorsList({
                     className={styles.listRow}
                     onClick={() => handleRowClick(instructor.id)}
                   >
-                    <div className={styles.nameCell}>
+                    {/* Person Column */}
+                    <div className={styles.personCell}>
                       {instructor.headshotUrl ? (
                         <Image
                           src={instructor.headshotUrl}
                           alt=""
-                          width={36}
-                          height={36}
+                          width={38}
+                          height={38}
                           className={styles.avatarImg}
                         />
                       ) : (
                         <div
                           className={styles.avatar}
-                          style={{ background: getAvatarColor(instructor.full_name) }}
+                          style={{ background: getAvatarColor(instructor.full_name), width: 38, height: 38 }}
                         >
                           {getInitials(instructor.full_name)}
                         </div>
                       )}
-                      <span className={styles.nameText}>
-                        {instructor.needsAttention && (
-                          <span className={styles.attentionDot} aria-label="Needs attention" />
-                        )}
-                        {instructor.full_name}
+                      <div className={styles.personInfo}>
+                        <span className={styles.personName}>{instructor.full_name}</span>
                         {instructor.role === "admin" && (
-                          <span className={styles.adminBadge}>Admin</span>
+                          <span className={styles.adminPill}>Admin</span>
                         )}
-                      </span>
+                        {instructor.lead_for && (
+                          <span className={styles.rolePill}>{instructor.lead_for} lead</span>
+                        )}
+                        {instructor.linked_profile_id && (
+                          <span className={styles.linkedPill}>Linked account</span>
+                        )}
+                        {instructor.status === "invited" && (
+                          <span className={styles.invitedPill}>Invited</span>
+                        )}
+                      </div>
                     </div>
 
-                    <div className={styles.availabilityCell}>
-                      {hasAvailability ? (
-                        <>
-                          <div className={styles.hoursCompact}>{hoursCompact}</div>
-                          <div className={styles.availMeta}>
-                            <span className={styles.loadText}>
-                              {maxClasses != null
-                                ? currentClasses >= maxClasses
-                                  ? "full"
-                                  : `${currentClasses} of ${maxClasses}`
-                                : `${currentClasses} classes`}
-                            </span>
-                            <span className={`${styles.updatedText} ${stale ? styles.updatedStale : ""}`}>
-                              Updated {formatDate(avail.updated_at)}
-                            </span>
-                          </div>
-                        </>
-                      ) : (
-                        <span className={styles.availNotSet}>Availability not set</span>
-                      )}
-                    </div>
-
-                    <div className={styles.accountCell}>
-                      {instructor.status === "active" && instructor.hasAccount ? (
-                        <span className={styles.accountText}>
-                          Joined {formatDate(instructor.created_at)}
-                        </span>
-                      ) : instructor.status === "invited" ? (
-                        <div className={styles.accountInvited}>
-                          <span>Invite sent</span>
+                    {/* Contact Column */}
+                    <div className={styles.contactCell}>
+                      {instructor.email && (
+                        <div className={styles.contactLine}>
+                          {instructor.email}
                           <button
                             type="button"
-                            className={styles.copyLinkBtn}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              router.push(`/admin/instructors/${instructor.id}#invite`);
-                            }}
+                            className={`${styles.copyBtn} ${copiedId === `email-${instructor.id}` ? styles.copyBtnDone : ""}`}
+                            onClick={(e) => handleCopyEmail(e, instructor.email, instructor.id)}
                           >
-                            View
+                            {copiedId === `email-${instructor.id}` ? (
+                              <>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                                  <path d="M5 12l5 5 9-10" />
+                                </svg>
+                                Copied
+                              </>
+                            ) : (
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="9" y="9" width="11" height="11" rx="2" />
+                                <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+                              </svg>
+                            )}
                           </button>
                         </div>
-                      ) : instructor.status === "not_invited" ? (
-                        <button
-                          type="button"
-                          className={styles.inviteSmallBtn}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            router.push(`/admin/instructors/${instructor.id}#invite`);
-                          }}
-                        >
-                          Invite
-                        </button>
-                      ) : (
+                      )}
+                      {instructor.phone && (
+                        <div className={`${styles.contactLine} ${styles.contactLinePhone}`}>
+                          {formatPhone(instructor.phone)}
+                          <button
+                            type="button"
+                            className={`${styles.copyBtn} ${copiedId === `phone-${instructor.id}` ? styles.copyBtnDone : ""}`}
+                            onClick={(e) => handleCopyPhone(e, instructor.phone, instructor.id)}
+                          >
+                            {copiedId === `phone-${instructor.id}` ? (
+                              <>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+                                  <path d="M5 12l5 5 9-10" />
+                                </svg>
+                                Copied
+                              </>
+                            ) : (
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="9" y="9" width="11" height="11" rx="2" />
+                                <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+                              </svg>
+                            )}
+                          </button>
+                        </div>
+                      )}
+                      {!instructor.email && !instructor.phone && (
                         <span className={styles.noContact}>—</span>
                       )}
                     </div>
 
-                    <div className={styles.statusCell}>
-                      <span className={`${styles.statusBadge} ${styles[instructor.status]}`}>
-                        {instructor.status === "not_invited" ? "Not invited" :
-                         instructor.status === "invited" ? "Invited" :
-                         instructor.status.charAt(0).toUpperCase() + instructor.status.slice(1)}
-                      </span>
-                      {instructor.role === "admin" && (
-                        <span className={styles.adminBadgeSmall}>Admin</span>
+                    {/* Programs Column */}
+                    <div className={styles.programsCell}>
+                      {isOfficeOnly ? (
+                        <span className={styles.officePill}>Office</span>
+                      ) : (
+                        instructor.programs.map((prog) => (
+                          <span key={prog.key} className={styles.programPill}>
+                            <i style={{ background: programColor(prog.key) }} />
+                            {prog.name}
+                          </span>
+                        ))
                       )}
+                    </div>
+
+                    {/* Needs Attention Column */}
+                    <div className={styles.attentionCell}>
+                      {attentionItems.length === 0 ? (
+                        <span className={styles.attentionOk}>Nothing to do</span>
+                      ) : (
+                        attentionItems.map((item, idx) => (
+                          <span
+                            key={idx}
+                            className={`${styles.attentionPill} ${item.type === "red" ? styles.attentionPillRed : styles.attentionPillOrange}`}
+                          >
+                            {item.text}
+                          </span>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Chevron */}
+                    <div className={styles.chevron}>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                        <path d="M9 6l6 6-6 6" />
+                      </svg>
                     </div>
                   </div>
                 );
@@ -786,6 +959,16 @@ export default function InstructorsList({
         applying={applying}
         season="Spring 2027"
       />
+
+      {/* Toast notification */}
+      {toast && (
+        <div className={styles.toast}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6">
+            <path d="M5 12l5 5 9-10" />
+          </svg>
+          {toast}
+        </div>
+      )}
     </div>
   );
 }
