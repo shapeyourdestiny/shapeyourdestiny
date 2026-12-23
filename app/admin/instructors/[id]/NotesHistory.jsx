@@ -399,7 +399,8 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
                           <span className={`${styles.tag} ${styles.pay}`}>Pay</span>
                           <b>{entry.title}</b>
                         </div>
-                        {entry.details && (
+                        {/* Legacy pay notes with rate_to */}
+                        {entry.details?.rate_to !== undefined && (
                           <div className={styles.payChange}>
                             {entry.details.rate_from && (
                               <span className={styles.payOld}>${Number(entry.details.rate_from).toFixed(0)}</span>
@@ -410,6 +411,7 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
                             )}
                           </div>
                         )}
+                        {/* Body text shows the changes for new pay notes */}
                         {entry.body && <div className={styles.entryDesc}>{entry.body}</div>}
                       </div>
                       <div className={styles.entryMeta}>
