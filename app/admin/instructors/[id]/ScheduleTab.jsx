@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import styles from "./InstructorDetail.module.css";
 import { isSportsProgram } from "@/lib/programs";
+import { formatTimeRange } from "@/lib/format";
 import EditAvailabilityPopup from "./EditAvailabilityPopup";
 import { useToast } from "../../components/Toast";
 
@@ -29,6 +30,8 @@ const AVATAR_COLORS = [
   "#8BCB6A",
 ];
 
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
 function getAvatarColor(name) {
   const hash = (name || "").split("").reduce((acc, char) => acc + char.charCodeAt(0), 0);
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
@@ -36,34 +39,6 @@ function getAvatarColor(name) {
 
 function getInitial(name) {
   return (name || "?").charAt(0).toUpperCase();
-}
-
-function formatTimeRange(startTime, endTime) {
-  if (!startTime) return "";
-  const formatTime = (t) => {
-    if (!t) return "";
-    // Parse time like "3:00pm" or "12:00 PM"
-    const match = t.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
-    if (!match) return t;
-    let hour = parseInt(match[1], 10);
-    const min = match[2];
-    const meridiem = (match[3] || "").toUpperCase();
-    if (meridiem === "PM" && hour < 12) hour += 12;
-    if (meridiem === "AM" && hour === 12) hour = 0;
-    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-    const displayMeridiem = hour >= 12 ? "PM" : "AM";
-    return `${displayHour}:${min} ${displayMeridiem}`;
-  };
-  const start = formatTime(startTime);
-  const end = formatTime(endTime);
-  if (!end) return start;
-  // Remove duplicate meridiem
-  const startParts = start.split(" ");
-  const endParts = end.split(" ");
-  if (startParts[1] === endParts[1]) {
-    return `${startParts[0]} to ${end}`;
-  }
-  return `${start} to ${end}`;
 }
 
 function getWeekLabel(date, today) {
@@ -123,13 +98,13 @@ function getProgramLabel(program) {
   return "Wellness";
 }
 
-export default function ScheduleTab({ scheduleData, instructorName, availability, availabilityHistory, attendanceData, profileId }) {
+export default function ScheduleTab({ scheduleData, instructorName, availability, attendanceData, profileId }) {
   const router = useRouter();
   const { showToast } = useToast();
   const [showFullTerm, setShowFullTerm] = useState(false);
   const [showOlderTerms, setShowOlderTerms] = useState(false);
-  const [expandedPeriods, setExpandedPeriods] = useState([]);
   const [showAvailabilityPopup, setShowAvailabilityPopup] = useState(false);
+  const [selectedClass, setSelectedClass] = useState(null);
 
   // Get first name for personalization
   const firstName = useMemo(() => {
@@ -145,8 +120,22 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
     return `${y}-${m}-${day}`;
   }, []);
 
-  const { weeklyPattern, schedulePeriods, periodBreaks, sessions, conflicts, classHistory } = scheduleData || {};
-  const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+  const { schedulePeriods, periodBreaks, sessions, conflicts, classHistory } = scheduleData || {};
+
+  // Check if any class block hasn't started yet (for showing the legend item)
+  const hasAnyUpcomingClass = useMemo(() => {
+    if (!schedulePeriods || schedulePeriods.length === 0) return false;
+    const activePeriod = schedulePeriods.find(p => p.type === "now") || schedulePeriods[0];
+    if (!activePeriod?.pattern) return false;
+    for (const day of WEEKDAYS) {
+      const classes = activePeriod.pattern[day] || [];
+      for (const cls of classes) {
+        const firstSessionDate = cls.firstSessionDate || cls.startDate;
+        if (firstSessionDate && firstSessionDate > today) return true;
+      }
+    }
+    return false;
+  }, [schedulePeriods, today]);
 
   // Format date range for class history
   const formatHistoryDateRange = (startDate, endDate) => {
@@ -359,16 +348,34 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
         <div className={styles.weekCardHeader}>
           <h3>Week</h3>
           <span className={styles.weekCardSub}>Classes on top of when {firstName} can teach</span>
+          <button type="button" className={styles.editAvailBtn} onClick={() => setShowAvailabilityPopup(true)}>Edit availability</button>
         </div>
+        {/* Showing note - when there's only one schedule period */}
+        {schedulePeriods && schedulePeriods.length <= 1 && schedulePeriods[0]?.startDate && (
+          <div className={styles.weekNote}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <rect x="3" y="5" width="18" height="16" rx="2"/>
+              <path d="M16 3v4M8 3v4M3 10h18"/>
+            </svg>
+            Showing {firstName}&apos;s classes from {new Date(schedulePeriods[0].startDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Nothing is scheduled before then.
+          </div>
+        )}
         <div className={styles.weekLegendRow}>
           <div className={styles.weekLegend}>
             <span><i className={styles.availLeg} />Can teach</span>
             <span><i className={styles.classLeg} />Class</span>
+            {hasAnyUpcomingClass && (
+              <span>
+                <i className={styles.upcomingLeg}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <rect x="3" y="5" width="18" height="16" rx="2"/>
+                    <path d="M16 3v4M8 3v4M3 10h18"/>
+                  </svg>
+                </i>
+                First day, for classes that haven&apos;t started
+              </span>
+            )}
           </div>
-          <button type="button" className={styles.weekLink} onClick={() => setShowAvailabilityPopup(true)}>Edit availability</button>
-          {availabilityHistory && availabilityHistory.length > 0 && (
-            <button type="button" className={styles.weekLink}>Change history ({availabilityHistory.length})</button>
-          )}
         </div>
         <div className={styles.weekGrid}>
           <div className={styles.weekHours}>
@@ -384,35 +391,53 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
             const availBlocks = getAvailabilityBlocks(day);
             const classes = getClassesForDay(day);
             const hasAvail = availBlocks.length > 0;
+            // Format availability time for day header
+            const availTimeLabel = hasAvail
+              ? availBlocks.map(b => b.label).join(" · ")
+              : null;
 
             return (
               <div key={day} className={styles.weekCol}>
                 <div className={styles.weekColHeader}>
                   <b>{day}</b>
-                  {!hasAvail && <span className={styles.na}>N/A</span>}
+                  {hasAvail ? (
+                    <span className={styles.availTime}>{availTimeLabel}</span>
+                  ) : (
+                    <span className={styles.offLabel}>Off</span>
+                  )}
                 </div>
                 <div className={styles.weekBody}>
-                  {/* Availability blocks */}
+                  {/* Availability blocks - no label inside anymore */}
                   {availBlocks.map((block, idx) => (
                     <div
                       key={`avail-${idx}`}
                       className={styles.availBlock}
                       style={{ top: `${block.top}px`, height: `${block.height}px` }}
-                    >
-                      <span>{block.label}</span>
-                    </div>
+                    />
                   ))}
                   {/* Class overlays */}
                   {classes.map((cls, idx) => {
                     const programClass = getProgramClass(cls.program);
+                    const firstSessionDate = cls.firstSessionDate || cls.startDate;
+                    const hasNotStarted = firstSessionDate && firstSessionDate > today;
                     return (
                       <div
                         key={`cls-${idx}`}
-                        className={`${styles.classBlock} ${styles[programClass || "wellness"]}`}
+                        className={`${styles.classBlock} ${styles[programClass || "wellness"]} ${selectedClass?.classId === cls.classId ? styles.classBlockSelected : ""}`}
                         style={{ top: `${cls.top}px`, height: `${cls.height}px` }}
+                        onClick={() => setSelectedClass(cls)}
                       >
+                        {hasNotStarted && (
+                          <div className={`${styles.startsTag} ${programClass === "softball" ? styles.softballTag : ""}`}>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                              <rect x="3" y="5" width="18" height="16" rx="2"/>
+                              <path d="M16 3v4M8 3v4M3 10h18"/>
+                            </svg>
+                            {new Date(firstSessionDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </div>
+                        )}
                         <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
-                        <span>{cls.schoolName} · {getProgramLabel(cls.program)}</span>
+                        <span className={styles.classBlockSchool}>{cls.schoolName}</span>
                         {cls.coInstructors && cls.coInstructors.length > 0 && (
                           <span className={styles.classBlockInis}>
                             {cls.coInstructors.slice(0, 3).map((co, i) => (
@@ -435,157 +460,6 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
               : "unknown"}
           </span>
         </div>
-      </div>
-
-      {/* Weekly Pattern Card */}
-      <div className={styles.scheduleCard}>
-        <div className={styles.scheduleCardHeader}>
-          <h3>Weekly pattern</h3>
-          <span className={styles.scheduleCardSub}>What {firstName} teaches, by schedule period</span>
-        </div>
-
-        {/* Schedule Periods */}
-        {schedulePeriods && schedulePeriods.length > 0 ? (
-          schedulePeriods.map((period, periodIdx) => {
-            // Skip collapsed periods (render them as collapsed rows)
-            if (period.collapsed && !expandedPeriods.includes(periodIdx)) {
-              return (
-                <div
-                  key={periodIdx}
-                  className={styles.collapsedPeriod}
-                  onClick={() => setExpandedPeriods([...expandedPeriods, periodIdx])}
-                >
-                  <span className={styles.collapsedDot} />
-                  <b>{period.title}</b>
-                  <span className={styles.collapsedInfo}>
-                    {period.classCount} {period.classCount === 1 ? "class" : "classes"} · {period.schools?.join(", ")}
-                  </span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M9 18l6-6-6-6" />
-                  </svg>
-                </div>
-              );
-            }
-
-            const isNow = period.type === "now";
-            const pattern = period.pattern || {};
-
-            return (
-              <div key={periodIdx} className={`${styles.periodSection} ${isNow ? styles.periodNow : styles.periodUpcoming}`}>
-                <div className={styles.periodHeader}>
-                  <span className={styles.periodDot} />
-                  <b>{period.title}</b>
-                  <span className={styles.periodRange}>
-                    {period.periodName ? `${period.periodName} · ` : ""}{period.dateRange}
-                  </span>
-                  <em className={styles.periodHours}>{period.hoursLabel}</em>
-                  {period.tag && (
-                    <span className={`${styles.periodTag} ${isNow ? styles.periodTagNow : styles.periodTagUpcoming}`}>
-                      {period.tag}
-                    </span>
-                  )}
-                </div>
-                {period.contextLine && (
-                  <div className={styles.periodContext}>{period.contextLine}</div>
-                )}
-                <div className={styles.weeklyPattern}>
-                  {WEEKDAYS.map((day) => {
-                    const dayClasses = pattern[day] || [];
-                    const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
-                    const isFree = dayClasses.length === 0;
-
-                    // For Now period, use real dates; for Upcoming, use weekday names
-                    const dayLabel = isNow && period.weekDates?.[day]
-                      ? `${day} ${new Date(period.weekDates[day] + "T00:00:00").getDate()}`
-                      : day;
-
-                    // Check if this day's sessions are "done" (past sessions in Now)
-                    const dayDate = period.weekDates?.[day];
-                    const isDone = isNow && dayDate && dayDate < today;
-                    const isLastSession = isNow && dayDate && dayDate === period.lastSessionDate;
-
-                    return (
-                      <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
-                        <div className={styles.patternDayHeader}>
-                          <b>{dayLabel}</b>
-                          <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
-                        </div>
-                        {isFree ? (
-                          <div className={styles.patternFree}>Free</div>
-                        ) : (
-                          dayClasses.map((cls, idx) => {
-                            const programClass = getProgramClass(cls.program);
-                            return (
-                              <div
-                                key={idx}
-                                className={`${styles.patternClass} ${programClass ? styles[programClass] : styles.wellness} ${isDone ? styles.patternPast : ""}`}
-                              >
-                                <span className={styles.patternClassProgram}>
-                                  {getProgramLabel(cls.program)}
-                                </span>
-                                <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
-                                <span className={styles.patternClassName}>{cls.schoolName}</span>
-                                {cls.coInstructors && cls.coInstructors.length > 0 && (
-                                  <span className={styles.patternClassWith}>
-                                    with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
-                                  </span>
-                                )}
-                                {isDone && <span className={styles.patternNote}>Done</span>}
-                                {isLastSession && !isDone && <span className={`${styles.patternNote} ${styles.patternNoteLast}`}>Last session</span>}
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })
-        ) : (
-          // Fallback: use legacy weeklyPattern if no schedule periods
-          <div className={styles.weeklyPattern}>
-            {WEEKDAYS.map((day) => {
-              const dayClasses = weeklyPattern[day] || [];
-              const dayHours = dayClasses.reduce((sum, c) => sum + (c.hours || 0), 0);
-              const isFree = dayClasses.length === 0;
-
-              return (
-                <div key={day} className={`${styles.patternCol} ${isFree ? styles.patternColOff : ""}`}>
-                  <div className={styles.patternDayHeader}>
-                    <b>{day}</b>
-                    <span>{dayHours > 0 ? `${dayHours} hrs` : ""}</span>
-                  </div>
-                  {isFree ? (
-                    <div className={styles.patternFree}>Free</div>
-                  ) : (
-                    dayClasses.map((cls, idx) => {
-                      const programClass = getProgramClass(cls.program);
-                      return (
-                        <div
-                          key={idx}
-                          className={`${styles.patternClass} ${programClass ? styles[programClass] : styles.wellness}`}
-                        >
-                          <span className={styles.patternClassProgram}>
-                            {getProgramLabel(cls.program)}
-                          </span>
-                          <b>{formatTimeRange(cls.startTime, cls.endTime)}</b>
-                          <span className={styles.patternClassName}>{cls.schoolName}</span>
-                          {cls.coInstructors && cls.coInstructors.length > 0 && (
-                            <span className={styles.patternClassWith}>
-                              with {cls.coInstructors.map(c => c.shortName || getShortName(c.name)).join(", ")}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* Upcoming Sessions Card */}
@@ -988,6 +862,102 @@ export default function ScheduleTab({ scheduleData, instructorName, availability
           router.refresh();
         }}
       />
+
+      {/* Class Details Popup */}
+      {selectedClass && (
+        <div
+          className={styles.classPopupOverlay}
+          onClick={() => setSelectedClass(null)}
+          onKeyDown={(e) => { if (e.key === "Escape") setSelectedClass(null); }}
+        >
+          <div className={styles.classPopup} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.classPopupHeader}>
+              <div>
+                <span className={`${styles.popupProgramPill} ${styles[getProgramClass(selectedClass.program) || "wellness"]}`}>
+                  {getProgramLabel(selectedClass.program)}
+                </span>
+                <h2>{selectedClass.schoolName}</h2>
+                {selectedClass.schoolAddress && (
+                  <div className={styles.popupAddress}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/>
+                      <circle cx="12" cy="10" r="2.5"/>
+                    </svg>
+                    {selectedClass.schoolAddress}
+                  </div>
+                )}
+              </div>
+              <button type="button" className={styles.popupCloseBtn} onClick={() => setSelectedClass(null)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                  <path d="M6 6l12 12M18 6L6 18"/>
+                </svg>
+              </button>
+            </div>
+            <div className={styles.classPopupBody}>
+              {/* Starts box - if hasn't started */}
+              {selectedClass.firstSessionDate && selectedClass.firstSessionDate > today && (
+                <div className={styles.popupStartsBox}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <rect x="3" y="5" width="18" height="16" rx="2"/>
+                    <path d="M16 3v4M8 3v4M3 10h18"/>
+                  </svg>
+                  <div>
+                    <b>Starts {new Date(selectedClass.firstSessionDate + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b>
+                    <span>{firstName}&apos;s first session. Runs {selectedClass.classStartDate ? new Date(selectedClass.classStartDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""} to {selectedClass.classEndDate ? new Date(selectedClass.classEndDate + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}.</span>
+                  </div>
+                </div>
+              )}
+              {/* Info rows */}
+              <div className={styles.popupRow}>
+                <span className={styles.popupLabel}>{firstName} teaches</span>
+                <b>{selectedClass.weekdaysDisplay || selectedClass.weekday} · {formatTimeRange(selectedClass.startTime, selectedClass.endTime)}</b>
+              </div>
+              {selectedClass.classMeets && (
+                <div className={styles.popupRow}>
+                  <span className={styles.popupLabel}>Class meets</span>
+                  <b>{selectedClass.classMeets}</b>
+                </div>
+              )}
+              {selectedClass.sessionCount && (
+                <div className={styles.popupRow}>
+                  <span className={styles.popupLabel}>{firstName === "they" ? "Their" : (firstName.endsWith("s") ? `${firstName}'` : `${firstName}'s`)} sessions</span>
+                  <b>{selectedClass.sessionCount} · {selectedClass.sessionRange}</b>
+                </div>
+              )}
+              {/* Coaches by day */}
+              {selectedClass.coachesByDay && Object.entries(selectedClass.coachesByDay).map(([day, coaches]) => (
+                <div key={day} className={styles.popupRow}>
+                  <span className={styles.popupLabel}>Coaches on {day}</span>
+                  <div className={styles.popupCoaches}>
+                    {coaches.map((coach, i) => (
+                      <span key={i} className={styles.popupCoach}>
+                        <i style={{ background: getAvatarColor(coach.name) }}>{getInitial(coach.name)}{getInitial((coach.name || "").split(" ").pop())}</i>
+                        {coach.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className={styles.classPopupFooter}>
+              <button type="button" className={styles.popupCloseText} onClick={() => setSelectedClass(null)}>Close</button>
+              <button
+                type="button"
+                className={styles.popupOpenBtn}
+                onClick={() => {
+                  router.push(`/admin/programs?class=${selectedClass.classId}`);
+                  setSelectedClass(null);
+                }}
+              >
+                Open in Programs
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

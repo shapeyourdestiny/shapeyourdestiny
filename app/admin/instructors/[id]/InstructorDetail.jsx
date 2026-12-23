@@ -1340,7 +1340,6 @@ export default function InstructorDetail({ instructor, districts = [], notesData
           scheduleData={scheduleData}
           instructorName={instructor.full_name}
           availability={availability}
-          availabilityHistory={availabilityHistory}
           attendanceData={attendanceData}
           profileId={instructor.id}
         />

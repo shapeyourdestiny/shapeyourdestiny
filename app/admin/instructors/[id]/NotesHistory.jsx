@@ -251,6 +251,7 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
   const getTypeClass = (type) => {
     if (["communication", "observations", "recognition"].includes(type)) return "note";
     if (type === "attendance") return "out";
+    if (type === "availability") return "availability";
     return type;
   };
 
@@ -416,6 +417,29 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
                       </div>
                       <div className={styles.entryMeta}>
                         <span>{entry.author?.full_name || "Admin"}</span>
+                        <span className={styles.metaSub}>Auto</span>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Availability change entry
+                if (entry.type === "availability") {
+                  return (
+                    <div key={entry.id} className={`${styles.entry} ${isArchived ? styles.archived : ""}`}>
+                      <div className={styles.dateCol}>
+                        <span>{dateParts.month}</span>
+                        <b>{dateParts.day}</b>
+                      </div>
+                      <div className={styles.entryBody}>
+                        <div className={styles.entryHeader}>
+                          <span className={`${styles.tag} ${styles.availability}`}>Availability</span>
+                          <b>{entry.title || "Availability change"}</b>
+                        </div>
+                        {entry.body && <div className={styles.entryDesc}>{entry.body}</div>}
+                      </div>
+                      <div className={styles.entryMeta}>
+                        <span>{entry.author?.full_name || (entry.details?.auto_generated ? "System" : "Admin")}</span>
                         <span className={styles.metaSub}>Auto</span>
                       </div>
                     </div>
