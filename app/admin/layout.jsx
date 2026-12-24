@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOpenIncidentCount } from "@/lib/incidents/queries";
 import { getAdminInbox } from "@/lib/admin/inbox";
-import { getPeriodsNeedingApprovalCount } from "@/lib/payroll/compute";
 import { getNewApplicationsCount } from "@/lib/admin/applications";
 import Sidebar from "./components/Sidebar";
 import { ToastProvider } from "./components/Toast";
@@ -31,7 +30,7 @@ export default async function AdminLayout({ children }) {
   const adminClient = createAdminClient();
   const { data: profile } = await adminClient
     .from("profiles")
-    .select("full_name, role")
+    .select("full_name, email, role")
     .or(`user_id.eq.${user.id},id.eq.${user.id}`)
     .maybeSingle();
 
@@ -56,14 +55,6 @@ export default async function AdminLayout({ children }) {
     // tables might not exist yet
   }
 
-  // Get payroll count for badge
-  let payrollCount = 0;
-  try {
-    payrollCount = await getPeriodsNeedingApprovalCount();
-  } catch {
-    // tables might not exist yet
-  }
-
   // Get applications count for badge (new applications not opened by any admin)
   let applicationsCount = 0;
   try {
@@ -75,7 +66,7 @@ export default async function AdminLayout({ children }) {
   return (
     <ToastProvider>
       <div className={styles.layout}>
-        <Sidebar profile={profile} incidentCount={incidentCount} inboxCount={inboxCount} payrollCount={payrollCount} applicationsCount={applicationsCount} />
+        <Sidebar profile={profile} incidentCount={incidentCount} inboxCount={inboxCount} applicationsCount={applicationsCount} />
         <main className={styles.main}>
           {children}
         </main>
