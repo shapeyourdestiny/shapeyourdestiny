@@ -323,6 +323,11 @@
   color: #C2462E;
 }
 
+.tag.activity {
+  background: #EAF1FC;
+  color: #1F3168;
+}
+
 .tag.recognition {
   background: #FCE7EF;
   color: #DB2777;

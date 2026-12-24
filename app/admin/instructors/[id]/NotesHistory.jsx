@@ -122,6 +122,8 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
         entries = entries.filter((e) => e.type === "out" || e.type === "attendance");
       } else if (typeFilter === "classes") {
         entries = entries.filter((e) => e.type === "class_note");
+      } else if (typeFilter === "activity") {
+        entries = entries.filter((e) => e.type === "activity" || e.type === "admin_todo" || e.type === "admin_todo_done");
       } else {
         entries = entries.filter((e) => e.type === typeFilter);
       }
@@ -244,14 +246,21 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
       disciplinary: "Disciplinary",
       recognition: "Recognition",
       class_note: "Class Note",
+      activity: "Did",
+      admin_todo: "To-do",
+      admin_todo_done: "Done",
     };
     return labels[type] || type;
   };
+
+  // Check if this is an admin profile (for Activity filter)
+  const isAdminProfile = instructor.role === "admin";
 
   const getTypeClass = (type) => {
     if (["communication", "observations", "recognition"].includes(type)) return "note";
     if (type === "attendance") return "out";
     if (type === "availability") return "availability";
+    if (["activity", "admin_todo", "admin_todo_done"].includes(type)) return "activity";
     return type;
   };
 
@@ -260,7 +269,10 @@ export default function NotesHistory({ instructor, notesData, classNotes = [], o
       {/* Toolbar */}
       <div className={styles.toolbar}>
         <div className={styles.chips}>
-          {["all", "notes", "pay", "availability", "attendance", "classes"].map((filter) => (
+          {(isAdminProfile
+            ? ["all", "activity", "notes", "pay", "availability", "attendance", "classes"]
+            : ["all", "notes", "pay", "availability", "attendance", "classes"]
+          ).map((filter) => (
             <button
               key={filter}
               type="button"
