@@ -30,7 +30,7 @@ export default async function AdminLayout({ children }) {
   const adminClient = createAdminClient();
   const { data: profile } = await adminClient
     .from("profiles")
-    .select("full_name, email, role")
+    .select("full_name, role")
     .or(`user_id.eq.${user.id},id.eq.${user.id}`)
     .maybeSingle();
 
